@@ -21,7 +21,8 @@ async function apply(sub: any) {
   q = uid ? q.eq("id", uid) : q.eq("stripe_customer_id", customer);
   const { data: p } = await q.maybeSingle(); if (!p) { console.error("no profile for", customer, uid); return; }
   const live = ["active", "trialing", "past_due"].includes(sub.status);
-  const patch: Record<string, unknown> = { stripe_customer_id: customer, stripe_subscription_id: sub.id, plan_status: sub.status, plan_period_end: sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null };
+  const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null; // newer Stripe API versions keep the renewal date on the item
+  const patch: Record<string, unknown> = { stripe_customer_id: customer, stripe_subscription_id: sub.id, plan_status: sub.status, plan_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null };
   if (p.plan !== "bundle") patch.plan = live ? "pro" : "free"; // never touch Pro + Unlimited members
   const { error } = await admin.from("profiles").update(patch).eq("id", p.id); if (error) throw error;
 }

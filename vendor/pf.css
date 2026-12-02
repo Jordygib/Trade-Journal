@@ -1,0 +1,68 @@
+/* Quillstrike portfolio pages: "observatory" look. */
+:root{--ink:#04070D;--iv:#F3EEE2;--mut:#9AA3B2;--gold:#E8C468;--cy:#5CC8FF;--mint:#6EE7B7;--vio:#B39DFF;--hair:rgba(243,238,226,.14);--serif:'Instrument Serif',serif;--mono:'JetBrains Mono',monospace;--sans:'Inter Tight',sans-serif}
+*{box-sizing:border-box}
+body.pf{margin:0;background:var(--ink);color:var(--iv);font-family:var(--sans);min-height:100vh;position:relative;overflow-x:hidden}
+.pf-bg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(1100px 800px at 30% 38%,rgba(92,200,255,.10),transparent 65%),radial-gradient(700px 500px at 95% 5%,rgba(232,196,104,.10),transparent 70%)}
+.pf-stars{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.pf-wrap{position:relative;max-width:1328px;margin:0 auto;padding:0 clamp(18px,4vw,56px) 70px}
+.pf a{color:inherit;text-decoration:none}
+.pf a:hover{color:#fff}
+.pf :focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-radius:6px}
+.pf-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px 28px;padding:30px 0 26px}
+.pf-logo{font-family:var(--serif);font-size:34px;font-style:italic;letter-spacing:-.01em}
+.pf-logo b{font-weight:400;color:var(--gold)}
+.pf-nav{display:flex;gap:clamp(16px,3vw,38px);flex-wrap:wrap}
+.pf-nav a{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:2px solid transparent;color:var(--mut);font-size:17px;font-weight:700}
+.pf-nav a small{font-family:var(--mono);font-size:12px;font-weight:400}
+.pf-nav a[aria-current]{color:var(--iv);border-bottom-color:var(--gold)}
+.pf-nav a[aria-current] small{color:var(--gold)}
+.pf-acct{display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:12px;color:var(--mut);letter-spacing:.06em}
+.pf-acct a{padding:6px 2px}
+.pf-dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint);display:inline-block;margin-right:8px}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+.serif{font-family:var(--serif)}
+.h2{font-family:var(--serif);font-size:clamp(32px,4vw,44px);font-style:italic;margin:0}
+.pf-grid{display:flex;flex-wrap:wrap;gap:56px;align-items:center}
+.pf-dial{flex:1.35 1 560px;min-width:0}
+.pf-side{flex:1 1 380px;min-width:0}
+.rd{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:15px 0;border-top:1px solid var(--hair)}
+.rd .d{font-size:14px;color:var(--mut);margin-top:6px}
+.rd .v{font-family:var(--serif);font-size:42px;line-height:1}
+.up{color:var(--mint)}.dn{color:var(--vio)}.gd{color:var(--gold)}
+.pf-sec{margin-top:56px}
+.pf-sec>.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.pf-banner{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:space-between;border:1px solid rgba(232,196,104,.45);background:rgba(232,196,104,.07);border-radius:16px;padding:16px 22px;margin-bottom:26px}
+.pf-banner b{font-size:17px}.pf-banner span.t{color:var(--mut);font-size:15px}
+.btn{font:inherit;font-weight:700;font-size:15px;padding:11px 20px;border-radius:999px;border:1px solid var(--hair);background:transparent;color:var(--iv);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--cy);color:#fff}
+.btn.pri{background:linear-gradient(135deg,#F4D98A,#D8B25A);color:#04060A;border-color:transparent}
+.btn.pri:hover{color:#04060A;filter:brightness(1.08)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.sky{display:flex;gap:12px;align-items:flex-end;border-bottom:1px solid var(--hair);height:320px;overflow-x:auto}
+.sky>div{flex:1 0 54px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;height:100%}
+.sky .b{width:100%;border-radius:6px 6px 0 0}
+.tape{display:flex;flex-wrap:wrap;gap:24px;border-top:1px solid var(--hair);padding-top:24px}
+.tape>div{flex:1 1 200px;min-width:0;border-left:1px solid var(--hair);padding:2px 0 2px 20px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-top:1px solid var(--hair);cursor:pointer}
+.tog b{display:block;font-size:17px}.tog span{display:block;font-size:14px;color:var(--mut);margin-top:4px}
+.tog input{width:22px;height:22px;accent-color:var(--gold);flex:none}
+.lane{display:grid;grid-template-columns:minmax(150px,260px) minmax(0,1fr) 110px;gap:22px;align-items:center;padding:16px 0;border-top:1px solid var(--hair)}
+.lane .n{font-family:var(--serif);font-size:27px;font-style:italic}
+.lane .p{font-size:14px;color:var(--mut)}
+.lane .track{position:relative;height:4px;background:var(--hair);border-radius:99px}
+.lane .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,rgba(243,238,226,.1),rgba(243,238,226,.7))}
+.lane .r{text-align:right;font-family:var(--serif);font-size:30px}
+.lane.me{padding:22px 0}.lane.me .n{font-size:34px;font-style:normal;color:var(--gold)}
+.lane.me .track{height:14px}.lane.me .fill{background:linear-gradient(90deg,#B8902E,var(--gold));box-shadow:0 0 30px rgba(232,196,104,.6)}
+.lane.me .r{font-size:42px;color:var(--gold)}
+.lane .x{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:-6px}
+dialog.pf-dlg{background:#0A1220;color:var(--iv);border:1px solid var(--hair);border-radius:20px;padding:26px;width:min(520px,92vw)}
+dialog.pf-dlg::backdrop{background:rgba(2,4,8,.7)}
+.pf-dlg label{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--mut);margin:14px 0 6px}
+.pf-dlg input,.pf-dlg textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--iv)}
+.pf-note{margin-top:50px;text-align:center}
+.pf-msg{min-height:22px;font-size:14px;color:var(--mut);margin-top:10px}
+.load{padding:140px 0;text-align:center}
+@media (max-width:720px){.lane{grid-template-columns:1fr 90px}.lane .track{grid-column:1/-1;order:3}.rd .v{font-size:34px}.pf-grid{gap:34px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pf .rd .v{white-space:nowrap}@media(max-width:480px){.pf .rd .v{font-size:36px}}
