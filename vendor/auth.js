@@ -86,10 +86,10 @@
     if (page === 'awards.html' || page === 'leaderboard.html') html = dateText(html);
     var s = window.TJ_SESSION, p = window.TJ_PROFILE;
     if (s && (page === '' || page === 'index.html')) {
-      html = html.split('href="login.html?mode=signup"').join('href="dashboard.html"');
-      html = html.split('href="login.html"').join('href="dashboard.html"');
-      html = html.split('>Sign in</a>').join('>Dashboard</a>');
-      html = html.split('>Start free</a>').join('>Open my journal</a>');
+      html = html.split('href="login.html?mode=signup"').join('href="portfolio.html"');
+      html = html.split('href="login.html"').join('href="portfolio.html"');
+      html = html.split('>Sign in</a>').join('>My portfolio</a>');
+      html = html.split('>Start free</a>').join('>Open my portfolio</a>');
     }
     if (page === 'trades.html' && s) {
       var n = window.TJ_TRADE_COUNT || 0, f = window.TJ_FILL_COUNT || 0;

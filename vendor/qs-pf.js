@@ -12,6 +12,51 @@
   function f1(n) { return n.toFixed(1); }
   function mono(t, c) { return '<span class="mono"' + (c ? ' style="color:' + c + '"' : '') + '>' + t + '</span>'; }
   function rd(l, v, d, c) { return '<div class="rd"><div>' + mono(l) + '<div class="d">' + d + '</div></div><span class="v ' + (c || '') + '">' + v + '</span></div>'; }
+  var CUR = null, TIPS = {}, REDUCED = false;
+  try { REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+  function tipHtml(p) {
+    return '<b>' + esc(p.symbol) + '</b> <span style="color:' + MUT + '">' + esc((p.name || '').slice(0, 28)) + '</span><div class="tr"><span>Value</span><b>' + usd(p.value) + '</b></div><div class="tr"><span>Weight</span><b>' + pct(p.w, 1) + '</b></div>' +
+      (p.type === 'cash' ? '' : '<div class="tr"><span>Today</span><b class="' + cls(p.dayPct) + '">' + pct(p.dayPct, 2, true) + '</b></div><div class="tr"><span>Return</span><b class="' + cls(p.ret) + '">' + pct(p.ret, 1, true) + '</b></div>' + (p.yld ? '<div class="tr"><span>Yield</span><b>' + pct(p.yld, 2) + '</b></div>' : '')) + '<div class="hint">Click for the full picture</div>';
+  }
+  function tipEl() { var t = document.getElementById('pf-tip'); if (!t) { t = document.createElement('div'); t.id = 'pf-tip'; t.setAttribute('role', 'tooltip'); document.body.appendChild(t); } return t; }
+  function showTip(html, x, y) { var t = tipEl(); t.innerHTML = html; t.style.display = 'block'; var w = t.offsetWidth, h = t.offsetHeight, nx = x + 18, ny = y + 18; if (nx + w > window.innerWidth - 8) nx = x - w - 18; if (ny + h > window.innerHeight - 8) ny = y - h - 18; t.style.left = Math.max(8, nx) + 'px'; t.style.top = Math.max(8, ny) + 'px'; }
+  function hideTip() { var t = document.getElementById('pf-tip'); if (t) t.style.display = 'none'; }
+  function spark(q, w, h, col) {
+    if (!q || !q.c || q.c.length < 3) return '';
+    var c = q.c.slice(-252), lo = Math.min.apply(null, c), hi = Math.max.apply(null, c), pts = c.map(function (v, i) { return [i * w / (c.length - 1), 4 + (h - 8) * (1 - (v - lo) / ((hi - lo) || 1))]; });
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + smooth(pts) + ' L' + w + ',' + h + ' L0,' + h + ' Z" fill="' + col + '" opacity=".14"/><path d="' + smooth(pts) + '" fill="none" stroke="' + col + '" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  function openDrawer(sym) {
+    if (!CUR) return; var p = CUR.m.pos.filter(function (x) { return x.symbol === sym; })[0]; if (!p) return;
+    var dr = document.getElementById('pf-drawer'); if (!dr) { dr = document.createElement('aside'); dr.id = 'pf-drawer'; dr.setAttribute('aria-label', 'Holding detail'); document.body.appendChild(dr); }
+    var col = COL[p.cls] || CY, q = p.q, c = q && q.c ? q.c.slice(-252) : [], lo = c.length ? Math.min.apply(null, c) : null, hi = c.length ? Math.max.apply(null, c) : null, pos52 = lo != null && hi > lo ? (p.price - lo) / (hi - lo) * 100 : null;
+    var nextPay = null; if (q && q.d) q.d.forEach(function (d) { var t = d[0] + 365 * DAY; if (t > Date.now() / 1000 && (!nextPay || t < nextPay.t)) nextPay = { t: t, a: p.qty * d[1] }; });
+    function r(l, v, c2) { return '<div class="dr"><span>' + l + '</span><b class="' + (c2 || '') + '">' + v + '</b></div>'; }
+    dr.innerHTML = '<button class="x" aria-label="Close" id="pf-dx">×</button><div class="mono" style="color:' + col + '">' + (p.type === 'etf' ? 'ETF' : p.type === 'cash' ? 'CASH' : p.yld >= 0.5 ? 'DIVIDEND PAYER' : 'STOCK') + '</div><div class="serif" style="font-size:54px;line-height:1;margin:8px 0 4px">' + esc(p.symbol) + '</div><div style="color:' + MUT + ';font-size:15px">' + esc(p.name) + '</div>' +
+      (p.type === 'cash' ? '' : '<div style="margin:18px 0 4px;display:flex;align-items:baseline;gap:12px"><span class="serif" style="font-size:40px">' + usd(p.price, 2) + '</span><span class="' + cls(p.dayPct) + '">' + pct(p.dayPct, 2, true) + ' today</span></div>' + spark(q, 320, 90, col)) +
+      '<div style="margin-top:14px">' + r('Position value', usd(p.value)) + r('Share of portfolio', pct(p.w, 1)) + (p.type === 'cash' ? '' : r('Shares', p.qty.toLocaleString('en-US', { maximumFractionDigits: 4 })) + (p.cost ? r('Average cost', usd(p.cost / p.qty, 2)) + r('Gain / loss', usd(p.value - p.cost) + ' (' + pct(p.ret, 1, true) + ')', cls(p.ret)) : '') + (pos52 != null ? r('1-year range', usd(lo, 2) + ' to ' + usd(hi, 2)) + '<div class="rng"><i style="left:' + pos52.toFixed(0) + '%"></i></div>' : '') +
+        (p.yld ? r('Dividend yield', pct(p.yld, 2), 'gd') + r('Yearly income', usd(p.income), 'gd') + (nextPay ? r('Next payment (est.)', MONTHS[new Date(nextPay.t * 1000).getMonth()] + ' ' + new Date(nextPay.t * 1000).getDate() + ' · ' + usd(nextPay.a, 2)) : '') : r('Dividends', 'None in the last year'))) + '</div>';
+    dr.classList.add('open'); document.getElementById('pf-dx').focus();
+    document.getElementById('pf-dx').onclick = closeDrawer;
+  }
+  function closeDrawer() { var dr = document.getElementById('pf-drawer'); if (dr) dr.classList.remove('open'); }
+  var wiredGlobal = false;
+  function wireGlobal() {
+    if (wiredGlobal) return; wiredGlobal = true;
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('data-sym') && e.target.tagName !== 'BUTTON') { e.preventDefault(); openDrawer(e.target.getAttribute('data-sym')); } });
+    document.addEventListener('mouseover', function (e) {
+      var el = e.target.closest && e.target.closest('[data-tipid]'); if (!el) return; var h = TIPS[el.getAttribute('data-tipid')]; if (h) showTip(h, e.clientX, e.clientY);
+      var svg = el.ownerSVGElement; if (svg && svg.pauseAnimations && el.classList.contains('pl')) svg.pauseAnimations();
+    });
+    document.addEventListener('mousemove', function (e) { var t = document.getElementById('pf-tip'); if (t && t.style.display === 'block' && e.target.closest && e.target.closest('[data-tipid]')) { var h = TIPS[e.target.closest('[data-tipid]').getAttribute('data-tipid')]; if (h) showTip(h, e.clientX, e.clientY); } });
+    document.addEventListener('mouseout', function (e) { var el = e.target.closest && e.target.closest('[data-tipid]'); if (!el) return; if (e.relatedTarget && el.contains(e.relatedTarget)) return; hideTip(); var svg = el.ownerSVGElement; if (svg && svg.unpauseAnimations) svg.unpauseAnimations(); });
+    document.addEventListener('focusin', function (e) { var el = e.target.closest && e.target.closest('[data-tipid]'); if (el && TIPS[el.getAttribute('data-tipid')]) { var b = el.getBoundingClientRect(); showTip(TIPS[el.getAttribute('data-tipid')], b.left + b.width / 2, b.top); } });
+    document.addEventListener('focusout', hideTip);
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest && e.target.closest('[data-sym]'); if (el && !e.target.closest('#pf-drawer')) { hideTip(); openDrawer(el.getAttribute('data-sym')); return; }
+      var dr = document.getElementById('pf-drawer'); if (dr && dr.classList.contains('open') && !e.target.closest('#pf-drawer')) closeDrawer();
+    });
+  }
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
   /* ---------- background stars ---------- */
@@ -182,19 +227,25 @@
     events.forEach(function (e) {
       var d = new Date(e.t * 1000), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), ang = -90 + (d.getMonth() + (d.getDate() - 1) / dim) * 30, len = 12 + Math.sqrt(e.a / max) * 52;
       var p1 = pol(388, ang), p2 = pol(388 - len, ang), col = e.past ? GOLD : IV;
-      s += '<line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(p2[0]) + '" y2="' + f1(p2[1]) + '" stroke="' + col + '" stroke-width="3" stroke-linecap="round" opacity="' + (e.past ? .95 : .4) + '"/><circle cx="' + f1(p1[0]) + '" cy="' + f1(p1[1]) + '" r="3.4" fill="' + col + '" opacity="' + (e.past ? 1 : .5) + '"/>';
+      var tid = 'e' + e.s + Math.round(e.t); TIPS[tid] = '<b>' + esc(e.s) + '</b> dividend<div class="tr"><span>' + (e.past ? 'Paid' : 'Expected') + '</span><b>' + MONTHS[d.getMonth()] + ' ' + d.getDate() + '</b></div><div class="tr"><span>Amount</span><b class="gd">' + usd(e.a, 2) + '</b></div>';
+      s += '<g data-tipid="' + esc(tid) + '" class="sp"><line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(pol(388 - len - 14, ang)[0]) + '" y2="' + f1(pol(388 - len - 14, ang)[1]) + '" stroke="transparent" stroke-width="16"/></g><line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(p2[0]) + '" y2="' + f1(p2[1]) + '" stroke="' + col + '" stroke-width="3" stroke-linecap="round" opacity="' + (e.past ? .95 : .4) + '" pointer-events="none"/><circle cx="' + f1(p1[0]) + '" cy="' + f1(p1[1]) + '" r="3.4" fill="' + col + '" opacity="' + (e.past ? 1 : .5) + '"/>';
     });
     var rings = { cash: 125, stock: 195, div: 258, etf: 318 };
     Object.keys(rings).forEach(function (k) { s += '<circle cx="' + C + '" cy="' + C + '" r="' + rings[k] + '" fill="none" stroke="' + IV + '" stroke-opacity=".12" stroke-dasharray="2 7"/>'; });
     var byCls = {}; m.pos.forEach(function (p) { (byCls[p.cls] = byCls[p.cls] || []).push(p); });
     var rank = {}; m.pos.forEach(function (p, i) { rank[p.symbol] = i; });
+    var SPD = { cash: 260, stock: 340, div: 420, etf: 520 };
     Object.keys(byCls).forEach(function (k) {
-      var arr = byCls[k], n = arr.length, off = k === 'cash' ? 300 : k === 'stock' ? 25 : k === 'div' ? 70 : 330;
+      var arr = byCls[k], n = arr.length, off = k === 'cash' ? 300 : k === 'stock' ? 25 : k === 'div' ? 70 : 330, dur = SPD[k];
+      s += '<g>' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + C + ' ' + C + '" to="' + (k === 'etf' || k === 'stock' ? -360 : 360) + ' ' + C + ' ' + C + '" dur="' + dur + 's" repeatCount="indefinite"/>');
       arr.forEach(function (p, i) {
-        var ang = off + i * (360 / n) + (i % 2) * 0, pp = pol(rings[k], ang), sz = Math.max(4, Math.min(26, Math.sqrt(p.w) * 6.2)), c = COL[k];
-        s += '<circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.1) + '" fill="' + c + '" opacity=".13"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz) + '" fill="' + c + '"/>';
-        if (rank[p.symbol] < 14 || n <= 4) s += '<text x="' + f1(pp[0]) + '" y="' + f1(pp[1] + sz + 15) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".9">' + esc(p.symbol.length > 8 ? p.symbol.slice(0, 8) : p.symbol) + '</text>';
+        var ang = off + i * (360 / n), pp = pol(rings[k], ang), sz = Math.max(4, Math.min(26, Math.sqrt(p.w) * 6.2)), c = COL[k], id = 'p' + p.symbol, dir = (k === 'etf' || k === 'stock') ? 360 : -360;
+        TIPS[id] = tipHtml(p);
+        s += '<g class="pl" data-sym="' + esc(p.symbol) + '" data-tipid="' + esc(id) + '" tabindex="0" role="button" aria-label="' + esc(p.symbol) + ', ' + usd(p.value) + ', ' + pct(p.w, 1) + ' of portfolio"><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.4) + '" fill="' + c + '" opacity=".0" class="hit"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.1) + '" fill="' + c + '" opacity=".13" class="glow"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz) + '" fill="' + c + '" class="core"/>';
+        if (rank[p.symbol] < 14 || n <= 4) s += '<g>' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" to="' + dir + ' ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" dur="' + dur + 's" repeatCount="indefinite"/>') + '<text x="' + f1(pp[0]) + '" y="' + f1(pp[1] + sz + 15) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".9" pointer-events="none">' + esc(p.symbol.length > 8 ? p.symbol.slice(0, 8) : p.symbol) + '</text></g>';
+        s += '</g>';
       });
+      s += '</g>';
     });
     return s + needle();
   }
@@ -209,7 +260,8 @@
     vals.forEach(function (v, i) {
       if (!v) return; var a0 = -90 + i * 30 + 4, a1 = -90 + i * 30 + 26, r0 = 380, r1 = 380 - Math.max(8, v / max * 190), past = i <= cur && d.month[i] > 0;
       var p = [pol(r0, a0), pol(r0, a1), pol(r1, a1), pol(r1, a0)];
-      s += '<path d="M' + f1(p[0][0]) + ',' + f1(p[0][1]) + ' A' + r0 + ',' + r0 + ' 0 0 1 ' + f1(p[1][0]) + ',' + f1(p[1][1]) + ' L' + f1(p[2][0]) + ',' + f1(p[2][1]) + ' A' + r1 + ',' + r1 + ' 0 0 0 ' + f1(p[3][0]) + ',' + f1(p[3][1]) + ' Z" ' + (past ? 'fill="' + GOLD + '" fill-opacity=".85"' : 'fill="' + GOLD + '" fill-opacity=".12" stroke="' + GOLD + '" stroke-dasharray="4 4"') + '/>';
+      var wid = 'w' + i; TIPS[wid] = '<b>' + MONTHS[i] + '</b> ' + d.yr + '<div class="tr"><span>' + (past ? 'Received' : d.month[i] > 0 ? 'Received' : 'Projected') + '</span><b class="gd">' + usd(v, 2) + '</b></div><div class="tr"><span>vs. monthly goal</span><b>' + (Number(S.prefs.monthly_goal) ? Math.round(v / Number(S.prefs.monthly_goal) * 100) + '%' : 'no goal set') + '</b></div>';
+      s += '<path class="wg" data-tipid="' + wid + '" d="M' + f1(p[0][0]) + ',' + f1(p[0][1]) + ' A' + r0 + ',' + r0 + ' 0 0 1 ' + f1(p[1][0]) + ',' + f1(p[1][1]) + ' L' + f1(p[2][0]) + ',' + f1(p[2][1]) + ' A' + r1 + ',' + r1 + ' 0 0 0 ' + f1(p[3][0]) + ',' + f1(p[3][1]) + ' Z" ' + (past ? 'fill="' + GOLD + '" fill-opacity=".85"' : 'fill="' + GOLD + '" fill-opacity=".12" stroke="' + GOLD + '" stroke-dasharray="4 4"') + '/>';
       var t = pol(r1 - 16, (a0 + a1) / 2); if (r0 - r1 > 24) s += '<text x="' + f1(t[0]) + '" y="' + f1(t[1] + 4) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".85">' + usd(v) + '</text>';
     });
     var goal = Number(S.prefs.monthly_goal) || 0, frac = goal ? Math.min(1, d.monthlyRate / goal) : 0, r = 150;
@@ -279,17 +331,30 @@
       }; rd.readAsText(f);
     });
   }
+  function tideHover(m, win) {
+    var box = document.getElementById('pf-tide'); if (!box || !m.ser) return; win = win || 'YTD';
+    var ser = m.ser, i0 = startIdx(ser, win), n = ser.v.length - i0; box.style.position = 'relative';
+    var xh = document.createElement('div'); xh.className = 'xh'; box.appendChild(xh);
+    box.onmousemove = function (e) {
+      var r = box.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), i = i0 + Math.round(f * (n - 1)), a = (ser.v[i] / ser.v[i0] - 1) * 100, b = (ser.spy[i] / ser.spy[i0] - 1) * 100, dt = new Date(ser.t[i] * 1000);
+      xh.style.display = 'block'; xh.style.left = (f * 100) + '%';
+      showTip('<b>' + dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '</b><div class="tr"><span>You</span><b class="' + cls(a) + '">' + pct(a, 1, true) + '</b></div><div class="tr"><span>S&amp;P 500</span><b class="gd">' + pct(b, 1, true) + '</b></div><div class="tr"><span>Ahead by</span><b class="' + cls(a - b) + '">' + pct(a - b, 1, true) + '</b></div>', e.clientX, e.clientY);
+    };
+    box.onmouseleave = function () { xh.style.display = 'none'; hideTip(); };
+  }
   function setSync() { var el = document.getElementById('pf-sync'); if (!el) return; var b = S.broker || {}; el.innerHTML = '<span class="pf-dot"></span>' + (b.connected ? 'BROKER CONNECTED' : 'SIGNED IN'); }
 
   /* ---------- pages ---------- */
   function pagePortfolio() {
-    var m = compute(), d = dividends(m), win = 'YTD';
+    TIPS = {}; var m = compute(), d = dividends(m), win = 'YTD';
     var st = m.stats, wr = m.ser ? windowRet(m.ser, 'YTD') : { p: null, s: null };
     var vs = wr.p != null && wr.s != null ? wr.p - wr.s : null;
     var legend = [['Stocks', CY], ['Index ETFs', VIO], ['Dividend stocks', MINT], ['Cash', GOLD]].map(function (x) { return '<span style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:50%;background:' + x[1] + '"></span>' + x[0] + '</span>'; }).join('');
     var top = m.pos.slice(0, 12), mx = Math.max.apply(null, top.map(function (p) { return p.value; }).concat([1]));
-    var sky = top.map(function (p) { var c = COL[p.cls]; return '<div><div class="serif" style="font-size:22px">' + usd(p.value / 1000, 1).replace('$', '$') + 'k</div><div class="b" style="height:' + Math.max(6, p.value / mx * 230) + 'px;background:linear-gradient(180deg,' + c + ',' + c + '22);border-top:2px solid ' + c + '"></div>' + mono(esc(p.symbol.slice(0, 8))) + '</div>'; }).join('');
-    var rows = m.pos.map(function (p) { return '<tr><td style="padding:12px 8px 12px 0"><b>' + esc(p.symbol) + '</b><div style="font-size:13px;color:' + MUT + '">' + esc(p.name.slice(0, 34)) + '</div></td><td>' + pct(p.w, 1) + '</td><td>' + usd(p.value) + '</td><td class="' + cls(p.dayPct) + '">' + (p.type === 'cash' ? '—' : pct(p.dayPct, 2, true)) + '</td><td class="' + cls(p.ret) + '">' + pct(p.ret, 1, true) + '</td></tr>'; }).join('');
+    var sky = top.map(function (p) { var c = COL[p.cls]; TIPS['s' + p.symbol] = tipHtml(p); return '<div class="sk" data-sym="' + esc(p.symbol) + '" data-tipid="s' + esc(p.symbol) + '" tabindex="0" role="button" aria-label="' + esc(p.symbol) + '"><div class="serif" style="font-size:22px">' + usd(p.value / 1000, 1).replace('$', '$') + 'k</div><div class="b" style="height:' + Math.max(6, p.value / mx * 230) + 'px;background:linear-gradient(180deg,' + c + ',' + c + '22);border-top:2px solid ' + c + '"></div>' + mono(esc(p.symbol.slice(0, 8))) + '</div>'; }).join('');
+    function rowsHtml(list) { return list.map(function (p) { return '<tr class="row" data-sym="' + esc(p.symbol) + '" tabindex="0"><td style="padding:12px 8px 12px 0"><b>' + esc(p.symbol) + '</b><div style="font-size:13px;color:' + MUT + '">' + esc(p.name.slice(0, 34)) + '</div></td><td>' + pct(p.w, 1) + '</td><td>' + usd(p.value) + '</td><td class="' + cls(p.dayPct) + '">' + (p.type === 'cash' ? '—' : pct(p.dayPct, 2, true)) + '</td><td class="' + cls(p.ret) + '">' + pct(p.ret, 1, true) + '</td></tr>'; }).join(''); }
+    var rows = rowsHtml(m.pos);
+    CUR = { m: m, d: d };
     $root.innerHTML = banner() + '<div class="pf-grid"><div class="pf-dial">' + portfolioDial(m, d) + '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;font-size:13px;color:' + MUT + ';margin-top:6px">' + legend + '</div><div style="text-align:center;font-size:13px;color:' + MUT + ';margin-top:6px">Bigger planet = bigger position. Gold spikes = dividends. Blue needle = today.</div></div>' +
       '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">' + mono('THE NUMBERS') + mono('YTD', GOLD) + '</div>' +
       rd('TOTAL RETURN', pct(m.retPct, 1, true), m.cost ? usd(m.gain) + ' on your cost basis' : 'Add your average cost to see this', cls(m.retPct)) +
@@ -302,13 +367,22 @@
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">' + (S.broker && S.broker.connected ? '<button class="btn" data-act="sync">Sync now</button>' : '<a class="btn" href="import.html">Connect broker</a>') + '<button class="btn" data-act="add">Add holdings</button><a class="btn pri" href="compare.html">Compare with the greats</a></div>' + notes(m) + '</div></div>' +
       (m.ser ? '<section class="pf-sec"><div class="top"><div class="h2">The tide</div><div id="pf-wins" style="display:flex;gap:6px">' + ['1M', '3M', 'YTD', '1Y'].map(function (w) { return '<button class="btn' + (w === win ? ' pri' : '') + '" data-win="' + w + '" style="padding:7px 14px;font-size:13px">' + w + '</button>'; }).join('') + '</div></div><div style="border-top:1px solid ' + HAIR + '" id="pf-tide">' + tide(m.ser, win) + '</div><div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:18px">' + mono('<span style="color:' + IV + '">━</span> your holdings') + mono('<span style="color:' + GOLD + '">┅</span> S&amp;P 500') + mono('Shows what today’s holdings would have done') + '</div></section>' : '') +
       '<section class="pf-sec"><div class="top"><div class="h2">The skyline</div>' + mono('LARGEST 12 POSITIONS') + '</div><div class="sky">' + sky + '</div></section>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">Every position</div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:16px;min-width:520px"><thead><tr style="text-align:left;border-bottom:1px solid ' + HAIR + '">' + ['NAME', 'WEIGHT', 'VALUE', 'TODAY', 'RETURN'].map(function (h) { return '<th style="padding:8px 8px 10px 0;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:' + MUT + ';font-weight:400">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div></section>' + foot() + dlg();
+      '<section class="pf-sec"><div class="top"><div class="h2">Every position</div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:16px;min-width:520px"><thead><tr style="text-align:left;border-bottom:1px solid ' + HAIR + '">' + [['NAME', 'symbol'], ['WEIGHT', 'w'], ['VALUE', 'value'], ['TODAY', 'dayPct'], ['RETURN', 'ret']].map(function (h) { return '<th data-sort="' + h[1] + '" tabindex="0" role="button" style="cursor:pointer;"padding:8px 8px 10px 0;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:' + MUT + ';font-weight:400">' + h[0] + ' <span class="ar"></span></th>'; }).join('') + '</tr></thead><tbody id="pf-tbody">' + rows + '</tbody></table></div></section>' + foot() + dlg();
     wire(); setSync();
+    var sortKey = 'value', sortDir = -1;
+    var thead = document.querySelector('thead');
+    if (thead) thead.addEventListener('click', function (e) {
+      var th = e.target.closest('[data-sort]'); if (!th) return; var k = th.getAttribute('data-sort'); sortDir = sortKey === k ? -sortDir : (k === 'symbol' ? 1 : -1); sortKey = k;
+      var list = m.pos.slice().sort(function (a, b) { var x = a[k], y = b[k]; if (k === 'symbol') return sortDir * String(x).localeCompare(String(y)); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return sortDir * (x - y); });
+      document.getElementById('pf-tbody').innerHTML = rowsHtml(list);
+      [].forEach.call(thead.querySelectorAll('.ar'), function (a) { a.textContent = ''; }); th.querySelector('.ar').textContent = sortDir < 0 ? '↓' : '↑';
+    });
+    tideHover(m);
     var w = document.getElementById('pf-wins');
-    if (w) w.addEventListener('click', function (e) { var b = e.target.closest('[data-win]'); if (!b) return; win = b.getAttribute('data-win'); document.getElementById('pf-tide').innerHTML = tide(m.ser, win); [].forEach.call(w.children, function (x) { x.classList.toggle('pri', x === b); }); });
+    if (w) w.addEventListener('click', function (e) { var b = e.target.closest('[data-win]'); if (!b) return; win = b.getAttribute('data-win'); document.getElementById('pf-tide').innerHTML = tide(m.ser, win); tideHover(m, win); [].forEach.call(w.children, function (x) { x.classList.toggle('pri', x === b); }); });
   }
   function pageDividends() {
-    var m = compute(), d = dividends(m), goal = Number(S.prefs.monthly_goal) || 0;
+    var m = compute(), d = dividends(m), goal = Number(S.prefs.monthly_goal) || 0; CUR = { m: m, d: d }; TIPS = {};
     function tog(k, t, s) { return '<label class="tog"><span><b>' + t + '</b><span>' + s + '</span></span><input type="checkbox" data-k="' + k + '"' + (S.prefs[k] ? ' checked' : '') + '></label>'; }
     var tape = d.upcoming.length ? d.upcoming.map(function (u) { var dt = new Date(u.t * 1000); return '<div>' + mono(MONTHS[dt.getMonth()] + ' ' + String(dt.getDate()).padStart(2, '0'), GOLD) + '<div class="serif" style="font-size:46px;margin-top:8px;line-height:1">' + usd(u.a, 2) + '</div><div style="font-size:16px;font-weight:700;margin-top:8px">' + esc(u.s) + '</div><div style="font-size:14px;color:' + MUT + '">Estimated' + (u.raised ? ', raised last time' : '') + '</div></div>'; }).join('') : '<div style="border:0;color:' + MUT + '">No payments are expected in the next 30 days, based on each holding’s history.</div>';
     var mx = d.bySym.length ? d.bySym[0].v : 1;
@@ -365,6 +439,7 @@
   }
 
   function start(quiet) {
+    wireGlobal();
     if (!quiet) $root.innerHTML = '<div class="load mono">Loading your ' + (document.body.dataset.pf === 'compare' ? 'comparison' : document.body.dataset.pf) + '&hellip;</div>';
     load().then(function (s) {
       if (!s) { $root.innerHTML = '<div class="load mono">Please sign in.</div>'; return; }

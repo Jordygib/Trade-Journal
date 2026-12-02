@@ -2,8 +2,8 @@
   var cfg = window.TJ_CONFIG;
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
-  var next = params.get('next') || 'dashboard.html';
-  if (!/^[a-z0-9-]+\.html([?#].*)?$/i.test(next)) next = 'dashboard.html';
+  var next = params.get('next') || 'portfolio.html';
+  if (!/^[a-z0-9-]+\.html([?#].*)?$/i.test(next)) next = 'portfolio.html';
   var base = location.href.split('?')[0].split('#')[0].replace(/[^/]*$/, '');
   var mode = params.get('mode') === 'signup' ? 'up' : 'in';
   var recovering = false;
@@ -92,7 +92,7 @@
         if (r.error) { show($('msg'), r.error.message); return; }
         var isNew = !!(r.data && r.data.user && (!r.data.user.identities || r.data.user.identities.length > 0));
         if (r.data && r.data.user && !isNew) { show($('msg'), 'That email is already in use. Switch to Sign in above, or use “Forgot password” to reset it.'); return; }
-        var go = function () { if (r.data && r.data.session) location.href = 'dashboard.html'; };
+        var go = function () { if (r.data && r.data.session) location.href = 'portfolio.html'; };
         if (false && isNew && typeof window.gtag === 'function') {
           var done = false, next2 = function () { if (!done) { done = true; go(); } };
           window.gtag('event', 'conversion', { send_to: 'AW-18558472377/gMkXCMDrvrMdELmhr5FF', value: 1.0, currency: 'USD', event_callback: next2 });
@@ -115,7 +115,7 @@
       $('resetBtn').disabled = false;
       if (r.error) { show($('resetMsg'), r.error.message); return; }
       show($('resetMsg'), 'Password saved. Taking you to your journal…', 'info');
-      setTimeout(function () { location.href = 'dashboard.html'; }, 1200);
+      setTimeout(function () { location.href = 'portfolio.html'; }, 1200);
     });
   });
   sb.auth.getSession().then(function (r) {
