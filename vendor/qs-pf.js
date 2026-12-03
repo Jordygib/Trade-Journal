@@ -242,7 +242,7 @@
         var ang = off + i * (360 / n), pp = pol(rings[k], ang), sz = Math.max(rank[p.symbol] < 14 ? 13 : 7, Math.min(28, Math.sqrt(p.w) * 6.2)), c = COL[k], id = 'p' + p.symbol, dir = (k === 'etf' || k === 'stock') ? 360 : -360;
         TIPS[id] = tipHtml(p);
         s += '<g class="pl" data-sym="' + esc(p.symbol) + '" data-tipid="' + esc(id) + '" tabindex="0" role="button" aria-label="' + esc(p.symbol) + ', ' + usd(p.value) + ', ' + pct(p.w, 1) + ' of portfolio"><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.4) + '" fill="' + c + '" opacity=".0" class="hit"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.1) + '" fill="' + c + '" opacity=".13" class="glow"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz) + '" fill="' + c + '" class="core"/>';
-        var inner = sz >= 12 ? (function () { var L = Math.max(2, p.symbol.length), fs = Math.max(7, Math.min(sz * 0.72, sz * 1.75 / (L * 0.62))); return '<text class="tk" x="' + f1(pp[0]) + '" y="' + f1(pp[1] + fs * 0.35) + '" text-anchor="middle" font-size="' + f1(fs) + '" font-weight="700" fill="#04070D" font-family="Inter Tight" pointer-events="none">' + esc(p.symbol.slice(0, 5)) + '</text>'; })() : '';
+        var inner = p.type === 'cash' ? (function () { var x = pp[0], y = pp[1], w = sz * 1.5, h = sz * 0.95; return '<g pointer-events="none"><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(sz * 0.93) + '" fill="#F3EEE2"/><rect x="' + f1(x - w / 2) + '" y="' + f1(y - h / 2) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(sz * 0.12) + '" fill="#2FAE74" stroke="#146B45" stroke-width="1.4"/><rect x="' + f1(x - w / 2 + 2.4) + '" y="' + f1(y - h / 2 + 2.4) + '" width="' + f1(w - 4.8) + '" height="' + f1(h - 4.8) + '" rx="' + f1(sz * 0.07) + '" fill="none" stroke="#BFF2D8" stroke-width=".8" opacity=".8"/><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(h * 0.34) + '" fill="#BFF2D8" stroke="#146B45" stroke-width=".9"/><text x="' + f1(x) + '" y="' + f1(y + h * 0.2) + '" text-anchor="middle" font-size="' + f1(h * 0.52) + '" font-weight="800" fill="#0E5A3A" font-family="Georgia,serif">$</text><circle cx="' + f1(x - w * 0.36) + '" cy="' + f1(y) + '" r="' + f1(sz * 0.07) + '" fill="#BFF2D8"/><circle cx="' + f1(x + w * 0.36) + '" cy="' + f1(y) + '" r="' + f1(sz * 0.07) + '" fill="#BFF2D8"/></g>'; })() : sz >= 12 ? (function () { var L = Math.max(2, p.symbol.length), fs = Math.max(7, Math.min(sz * 0.72, sz * 1.75 / (L * 0.62))); return '<text class="tk" x="' + f1(pp[0]) + '" y="' + f1(pp[1] + fs * 0.35) + '" text-anchor="middle" font-size="' + f1(fs) + '" font-weight="700" fill="#04070D" font-family="Inter Tight" pointer-events="none">' + esc(p.symbol.slice(0, 5)) + '</text>'; })() : '';
         var under = (rank[p.symbol] < 14 || n <= 4) ? '<text x="' + f1(pp[0]) + '" y="' + f1(pp[1] + sz + 15) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".9" pointer-events="none">' + esc(p.symbol.length > 8 ? p.symbol.slice(0, 8) : p.symbol) + '</text>' : '';
         s += '<g class="cr" data-logo="' + (sz >= 12 && p.type !== 'cash' ? esc(p.symbol) : '') + '" data-px="' + f1(pp[0]) + '" data-py="' + f1(pp[1]) + '" data-r="' + f1(sz) + '">' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" to="' + dir + ' ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" dur="' + dur + 's" repeatCount="indefinite"/>') + inner + under + '</g>';
         s += '</g>';
@@ -253,19 +253,33 @@
   }
 
   var LOGO = {};
-  function logoUrl(sym) { return 'https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym) + '.png'; }
-  function addLogo(g) {
+  var DOM = { AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz', AMZN: 'amazon.com', NVDA: 'nvidia.com', META: 'meta.com', TSLA: 'tesla.com', BRK: 'berkshirehathaway.com', 'BRK-B': 'berkshirehathaway.com', 'BRK-A': 'berkshirehathaway.com', JPM: 'jpmorganchase.com', V: 'visa.com', MA: 'mastercard.com', UNH: 'uhc.com', XOM: 'exxonmobil.com', CVX: 'chevron.com', JNJ: 'jnj.com', PG: 'pg.com', KO: 'coca-cola.com', PEP: 'pepsico.com', WMT: 'walmart.com', COST: 'costco.com', HD: 'homedepot.com', MCD: 'mcdonalds.com', DIS: 'disney.com', NFLX: 'netflix.com', AMD: 'amd.com', INTC: 'intel.com', CSCO: 'cisco.com', ORCL: 'oracle.com', IBM: 'ibm.com', CRM: 'salesforce.com', ADBE: 'adobe.com', AVGO: 'broadcom.com', QCOM: 'qualcomm.com', TXN: 'ti.com', PYPL: 'paypal.com', SQ: 'block.xyz', SHOP: 'shopify.com', UBER: 'uber.com', ABNB: 'airbnb.com', PLTR: 'palantir.com', SOFI: 'sofi.com', COIN: 'coinbase.com', HOOD: 'robinhood.com', O: 'realtyincome.com', MAIN: 'mainstreetcapital.com', STAG: 'stagcapital.com', T: 'att.com', VZ: 'verizon.com', MO: 'altria.com', PM: 'pmi.com', ABBV: 'abbvie.com', PFE: 'pfizer.com', MRK: 'merck.com', LLY: 'lilly.com', BMY: 'bms.com', AMGN: 'amgen.com', GILD: 'gilead.com', CAT: 'caterpillar.com', DE: 'deere.com', BA: 'boeing.com', LMT: 'lockheedmartin.com', GE: 'ge.com', HON: 'honeywell.com', MMM: '3m.com', UPS: 'ups.com', FDX: 'fedex.com', NKE: 'nike.com', SBUX: 'starbucks.com', TGT: 'target.com', LOW: 'lowes.com', BAC: 'bankofamerica.com', WFC: 'wellsfargo.com', C: 'citigroup.com', GS: 'goldmansachs.com', MS: 'morganstanley.com', AXP: 'americanexpress.com', BLK: 'blackrock.com', SCHW: 'schwab.com', F: 'ford.com', GM: 'gm.com', SPY: 'ssga.com', VOO: 'vanguard.com', VTI: 'vanguard.com', VXUS: 'vanguard.com', VUG: 'vanguard.com', VYM: 'vanguard.com', VNQ: 'vanguard.com', BND: 'vanguard.com', VT: 'vanguard.com', QQQ: 'invesco.com', QQQM: 'invesco.com', SCHD: 'schwab.com', SCHG: 'schwab.com', SCHB: 'schwab.com', JEPI: 'jpmorgan.com', JEPQ: 'jpmorgan.com', IVV: 'ishares.com', IWM: 'ishares.com', AGG: 'ishares.com', DIA: 'ssga.com', XLK: 'ssga.com', XLF: 'ssga.com', ARKK: 'ark-funds.com', DGRO: 'ishares.com', DVY: 'ishares.com', SPYD: 'ssga.com', HDV: 'ishares.com', VIG: 'vanguard.com', QYLD: 'globalxetfs.com', XYLD: 'globalxetfs.com', RYLD: 'globalxetfs.com', SPLG: 'ssga.com', SPYG: 'ssga.com', TQQQ: 'proshares.com', SQQQ: 'proshares.com', SOXL: 'direxion.com' };
+  function logoSources(sym) {
+    var out = [], d = DOM[sym] || DOM[sym.replace(/\./g, '-')];
+    if (d) out.push('https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(d));
+    out.push('https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym.replace(/-/g, '.')) + '.png', 'https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym) + '.png');
+    return out;
+  }
+  function addLogo(g, url) {
     var sym = g.getAttribute('data-logo'), px = +g.getAttribute('data-px'), py = +g.getAttribute('data-py'), r = +g.getAttribute('data-r'), NS = 'http://www.w3.org/2000/svg';
     if (g.querySelector('image')) return; var disc = document.createElementNS(NS, 'circle'); disc.setAttribute('cx', px); disc.setAttribute('cy', py); disc.setAttribute('r', (r * 0.93).toFixed(1)); disc.setAttribute('fill', '#F3EEE2'); disc.setAttribute('pointer-events', 'none');
-    var im = document.createElementNS(NS, 'image'); var z = r * 1.28; im.setAttribute('x', (px - z / 2).toFixed(1)); im.setAttribute('y', (py - z / 2).toFixed(1)); im.setAttribute('width', z.toFixed(1)); im.setAttribute('height', z.toFixed(1)); im.setAttribute('preserveAspectRatio', 'xMidYMid meet'); im.setAttribute('href', logoUrl(sym)); im.setAttribute('pointer-events', 'none');
-    var tk = g.querySelector('.tk'); if (tk) g.insertBefore(disc, tk); else g.insertBefore(disc, g.firstChild); g.insertBefore(im, tk || null); if (tk) tk.setAttribute('display', 'none');
+    var im = document.createElementNS(NS, 'image'), z = r * 1.28; im.setAttribute('x', (px - z / 2).toFixed(1)); im.setAttribute('y', (py - z / 2).toFixed(1)); im.setAttribute('width', z.toFixed(1)); im.setAttribute('height', z.toFixed(1)); im.setAttribute('preserveAspectRatio', 'xMidYMid meet'); im.setAttribute('href', url); im.setAttribute('pointer-events', 'none');
+    var tk = g.querySelector('.tk'); g.insertBefore(disc, tk || g.firstChild); g.insertBefore(im, tk || null); if (tk) tk.setAttribute('display', 'none');
+  }
+  function tryLogo(sym, list, i, done) {
+    if (i >= list.length) { LOGO[sym] = 'bad'; return; }
+    var im = new Image(); im.referrerPolicy = 'no-referrer';
+    im.onload = function () { if (im.naturalWidth > 16) { LOGO[sym] = list[i]; done(list[i]); } else tryLogo(sym, list, i + 1, done); };
+    im.onerror = function () { tryLogo(sym, list, i + 1, done); }; im.src = list[i];
   }
   function hydrateLogos(root) {
+    var waiting = {};
     [].forEach.call((root || document).querySelectorAll('g.cr[data-logo]'), function (g) {
-      var sym = g.getAttribute('data-logo'); if (!sym || LOGO[sym] === 'bad' || S.demo) return;
-      if (LOGO[sym] === 'ok') { addLogo(g); return; }
-      var im = new Image(); im.onload = function () { if (im.naturalWidth > 8) { LOGO[sym] = 'ok'; addLogo(g); } else LOGO[sym] = 'bad'; }; im.onerror = function () { LOGO[sym] = 'bad'; }; im.src = logoUrl(sym);
+      var sym = g.getAttribute('data-logo'); if (!sym || LOGO[sym] === 'bad') return;
+      if (LOGO[sym] === 'pending') return; if (LOGO[sym]) { addLogo(g, LOGO[sym]); return; }
+      (waiting[sym] = waiting[sym] || []).push(g);
     });
+    Object.keys(waiting).forEach(function (sym) { LOGO[sym] = 'pending'; tryLogo(sym, logoSources(sym), 0, function (url) { waiting[sym].forEach(function (g) { addLogo(g, url); }); }); });
   }
   function bigNum(t, size, color) { return '<text x="' + C + '" y="' + (C + 36) + '" text-anchor="middle" font-size="' + size + '" fill="' + color + '" font-family="Instrument Serif">' + t + '</text>'; }
   function portfolioDial(m, d) {
