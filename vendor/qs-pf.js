@@ -239,15 +239,33 @@
       var arr = byCls[k], n = arr.length, off = k === 'cash' ? 300 : k === 'stock' ? 25 : k === 'div' ? 70 : 330, dur = SPD[k];
       s += '<g>' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + C + ' ' + C + '" to="' + (k === 'etf' || k === 'stock' ? -360 : 360) + ' ' + C + ' ' + C + '" dur="' + dur + 's" repeatCount="indefinite"/>');
       arr.forEach(function (p, i) {
-        var ang = off + i * (360 / n), pp = pol(rings[k], ang), sz = Math.max(4, Math.min(26, Math.sqrt(p.w) * 6.2)), c = COL[k], id = 'p' + p.symbol, dir = (k === 'etf' || k === 'stock') ? 360 : -360;
+        var ang = off + i * (360 / n), pp = pol(rings[k], ang), sz = Math.max(rank[p.symbol] < 14 ? 13 : 7, Math.min(28, Math.sqrt(p.w) * 6.2)), c = COL[k], id = 'p' + p.symbol, dir = (k === 'etf' || k === 'stock') ? 360 : -360;
         TIPS[id] = tipHtml(p);
         s += '<g class="pl" data-sym="' + esc(p.symbol) + '" data-tipid="' + esc(id) + '" tabindex="0" role="button" aria-label="' + esc(p.symbol) + ', ' + usd(p.value) + ', ' + pct(p.w, 1) + ' of portfolio"><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.4) + '" fill="' + c + '" opacity=".0" class="hit"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.1) + '" fill="' + c + '" opacity=".13" class="glow"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz) + '" fill="' + c + '" class="core"/>';
-        if (rank[p.symbol] < 14 || n <= 4) s += '<g>' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" to="' + dir + ' ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" dur="' + dur + 's" repeatCount="indefinite"/>') + '<text x="' + f1(pp[0]) + '" y="' + f1(pp[1] + sz + 15) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".9" pointer-events="none">' + esc(p.symbol.length > 8 ? p.symbol.slice(0, 8) : p.symbol) + '</text></g>';
+        var inner = sz >= 12 ? (function () { var L = Math.max(2, p.symbol.length), fs = Math.max(7, Math.min(sz * 0.72, sz * 1.75 / (L * 0.62))); return '<text class="tk" x="' + f1(pp[0]) + '" y="' + f1(pp[1] + fs * 0.35) + '" text-anchor="middle" font-size="' + f1(fs) + '" font-weight="700" fill="#04070D" font-family="Inter Tight" pointer-events="none">' + esc(p.symbol.slice(0, 5)) + '</text>'; })() : '';
+        var under = (rank[p.symbol] < 14 || n <= 4) ? '<text x="' + f1(pp[0]) + '" y="' + f1(pp[1] + sz + 15) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".9" pointer-events="none">' + esc(p.symbol.length > 8 ? p.symbol.slice(0, 8) : p.symbol) + '</text>' : '';
+        s += '<g class="cr" data-logo="' + (sz >= 12 && p.type !== 'cash' ? esc(p.symbol) : '') + '" data-px="' + f1(pp[0]) + '" data-py="' + f1(pp[1]) + '" data-r="' + f1(sz) + '">' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" to="' + dir + ' ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" dur="' + dur + 's" repeatCount="indefinite"/>') + inner + under + '</g>';
         s += '</g>';
       });
       s += '</g>';
     });
     return s + needle();
+  }
+
+  var LOGO = {};
+  function logoUrl(sym) { return 'https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym) + '.png'; }
+  function addLogo(g) {
+    var sym = g.getAttribute('data-logo'), px = +g.getAttribute('data-px'), py = +g.getAttribute('data-py'), r = +g.getAttribute('data-r'), NS = 'http://www.w3.org/2000/svg';
+    if (g.querySelector('image')) return; var disc = document.createElementNS(NS, 'circle'); disc.setAttribute('cx', px); disc.setAttribute('cy', py); disc.setAttribute('r', (r * 0.93).toFixed(1)); disc.setAttribute('fill', '#F3EEE2'); disc.setAttribute('pointer-events', 'none');
+    var im = document.createElementNS(NS, 'image'); var z = r * 1.28; im.setAttribute('x', (px - z / 2).toFixed(1)); im.setAttribute('y', (py - z / 2).toFixed(1)); im.setAttribute('width', z.toFixed(1)); im.setAttribute('height', z.toFixed(1)); im.setAttribute('preserveAspectRatio', 'xMidYMid meet'); im.setAttribute('href', logoUrl(sym)); im.setAttribute('pointer-events', 'none');
+    var tk = g.querySelector('.tk'); if (tk) g.insertBefore(disc, tk); else g.insertBefore(disc, g.firstChild); g.insertBefore(im, tk || null); if (tk) tk.setAttribute('display', 'none');
+  }
+  function hydrateLogos(root) {
+    [].forEach.call((root || document).querySelectorAll('g.cr[data-logo]'), function (g) {
+      var sym = g.getAttribute('data-logo'); if (!sym || LOGO[sym] === 'bad' || S.demo) return;
+      if (LOGO[sym] === 'ok') { addLogo(g); return; }
+      var im = new Image(); im.onload = function () { if (im.naturalWidth > 8) { LOGO[sym] = 'ok'; addLogo(g); } else LOGO[sym] = 'bad'; }; im.onerror = function () { LOGO[sym] = 'bad'; }; im.src = logoUrl(sym);
+    });
   }
   function bigNum(t, size, color) { return '<text x="' + C + '" y="' + (C + 36) + '" text-anchor="middle" font-size="' + size + '" fill="' + color + '" font-family="Instrument Serif">' + t + '</text>'; }
   function portfolioDial(m, d) {
@@ -272,13 +290,110 @@
     return '<svg viewBox="0 0 900 900" width="100%" role="img" aria-label="Dividend income by month as a year dial. Solid gold wedges are months with income, dashed wedges are projected. The green arc is progress to your monthly income goal.">' + s + '</svg>';
   }
   function smooth(pts) { var d = 'M' + f1(pts[0][0]) + ',' + f1(pts[0][1]); for (var i = 1; i < pts.length; i++) { var x0 = pts[i - 1][0], y0 = pts[i - 1][1], x1 = pts[i][0], y1 = pts[i][1], cx = (x0 + x1) / 2; d += ' C' + f1(cx) + ',' + f1(y0) + ' ' + f1(cx) + ',' + f1(y1) + ' ' + f1(x1) + ',' + f1(y1); } return d; }
-  function tide(ser, win) {
-    var i0 = startIdx(ser, win), n = ser.v.length, a = [], b = [], p0 = ser.v[i0], s0 = ser.spy[i0];
-    for (var i = i0; i < n; i++) { a.push((ser.v[i] / p0 - 1) * 100); b.push((ser.spy[i] / s0 - 1) * 100); }
-    var all = a.concat(b), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all); if (hi - lo < 0.01) hi = lo + 1;
-    function pts(v) { return v.map(function (x, i) { return [i * 1216 / Math.max(1, v.length - 1), 12 + 226 * (1 - (x - lo) / (hi - lo))]; }); }
-    var pa = pts(a), pb = pts(b), zero = 12 + 226 * (1 - (0 - lo) / (hi - lo));
-    return '<svg viewBox="0 0 1216 260" width="100%" height="260" preserveAspectRatio="none" role="img" aria-label="Value of your current holdings against the S&amp;P 500 over the chosen period"><defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + CY + '" stop-opacity=".28"/><stop offset="1" stop-color="' + CY + '" stop-opacity="0"/></linearGradient></defs><line x1="0" x2="1216" y1="' + f1(zero) + '" y2="' + f1(zero) + '" stroke="' + IV + '" stroke-opacity=".18" stroke-dasharray="2 6" vector-effect="non-scaling-stroke"/><path d="' + smooth(pa) + ' L1216,260 L0,260 Z" fill="url(#tg)"/><path d="' + smooth(pb) + '" fill="none" stroke="' + GOLD + '" stroke-width="1.8" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/><path d="' + smooth(pa) + '" fill="none" stroke="' + IV + '" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+
+  /* ---------- performance chart: zoom, pan, drag to highlight ---------- */
+  function niceTicks(lo, hi, n) { var span = (hi - lo) || 1, step = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / step; if (err >= 7.5) step *= 10; else if (err >= 3.5) step *= 5; else if (err >= 1.5) step *= 2; var t = [], v = Math.ceil(lo / step - 1e-9) * step; for (; v <= hi + 1e-9; v += step) t.push(Math.round(v / step) * step); return { t: t, step: step }; }
+  function fdate(ts, yr) { return new Date(ts * 1000).toLocaleDateString('en-US', yr ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' }); }
+  function sp(v, d) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }
+  function perfMount(m) {
+    var host = document.getElementById('pf-perf'); if (!host || !m.ser) return;
+    var ser = m.ser, N = ser.v.length, st = { a: startIdx(ser, 'YTD'), b: N - 1, sel: null, hov: null, drag: null };
+    if (N - 1 - st.a < 8) st.a = Math.max(0, N - 60);
+    host.innerHTML = '<div class="pc-bar"><div class="pc-seg" id="pc-win">' + ['1M', '3M', 'YTD', '1Y'].map(function (w) { return '<button data-w="' + w + '">' + w + '</button>'; }).join('') + '</div><div class="pc-seg"><button data-z="out" aria-label="Zoom out" title="Zoom out">−</button><button data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button data-z="reset">Reset</button></div></div>' +
+      '<div class="pc-sum" id="pc-sum" aria-live="polite"></div><div class="pc-wrap" id="pc-wrap"><svg id="pc-svg" tabindex="0" role="img" aria-label="Chart of your portfolio against the S&amp;P 500. Drag across it to highlight a period. Use plus and minus to zoom and the arrow keys to move."></svg></div>' +
+      '<div class="pc-mini" id="pc-mini"><svg id="pc-msvg" aria-hidden="true"></svg></div><div class="pc-hint">Drag across the chart to highlight a period and see the return. Zoom with + / − or Ctrl + scroll. Move the window on the strip below.</div>';
+    var $ = function (id) { return document.getElementById(id); }, W = 900, H = 380, M = { l: 56, r: 76, t: 16, b: 30 };
+    function clampView() { var len = st.b - st.a; len = Math.max(8, Math.min(N - 1, len)); if (st.a < 0) st.a = 0; if (st.a + len > N - 1) st.a = N - 1 - len; st.b = st.a + len; }
+    function zoom(f, c) { var len = st.b - st.a, nl = Math.max(8, Math.min(N - 1, Math.round(len * f))); if (c == null) c = (st.a + st.b) / 2; var fr = len ? (c - st.a) / len : .5; st.a = Math.round(c - fr * nl); st.b = st.a + nl; clampView(); st.sel = null; draw(); }
+    function pan(d) { var len = st.b - st.a; st.a += d; st.b = st.a + len; clampView(); draw(); }
+    function idxAt(clientX) { var r = $('pc-svg').getBoundingClientRect(), x = (clientX - r.left) / r.width * W, f = (x - M.l) / (W - M.l - M.r); return Math.max(st.a, Math.min(st.b, st.a + Math.round(f * (st.b - st.a)))); }
+    function rangeStats(ra, rb) {
+      var v = ser.v, sy = ser.spy, you = (v[rb] / v[ra] - 1) * 100, mk = (sy[rb] / sy[ra] - 1) * 100, pk = v[ra], dd = 0, hi = 0, lo = 1e18;
+      for (var i = ra; i <= rb; i++) { if (v[i] > pk) pk = v[i]; if (pk > 0 && v[i] / pk - 1 < dd) dd = v[i] / pk - 1; }
+      return { you: you, mk: mk, dd: dd * 100, usd: v[rb] - v[ra] };
+    }
+    function draw() {
+      var wrap = $('pc-wrap'); W = Math.max(320, wrap.clientWidth || 900); H = W < 620 ? 300 : 380; M.r = W < 620 ? 80 : 76; M.l = W < 620 ? 46 : 56;
+      var a = st.a, b = st.b, n = b - a || 1, v0 = ser.v[a], s0 = ser.spy[a], Y = [], S = [], lo = 0, hi = 0, i;
+      for (i = a; i <= b; i++) { var y = (ser.v[i] / v0 - 1) * 100, q = (ser.spy[i] / s0 - 1) * 100; Y.push(y); S.push(q); if (y < lo) lo = y; if (q < lo) lo = q; if (y > hi) hi = y; if (q > hi) hi = q; }
+      var pad = (hi - lo) * 0.1 || 1; lo -= pad; hi += pad;
+      function X(i) { return M.l + (i - a) / n * (W - M.l - M.r); } function Yp(v) { return M.t + (H - M.t - M.b) * (1 - (v - lo) / (hi - lo)); }
+      var step = Math.max(1, Math.floor(n / ((W - M.l - M.r) / 2))), ly = '', ls = '';
+      for (i = a; i <= b; i += step) { ly += (ly ? 'L' : 'M') + f1(X(i)) + ',' + f1(Yp(Y[i - a])); ls += (ls ? 'L' : 'M') + f1(X(i)) + ',' + f1(Yp(S[i - a])); }
+      if ((b - a) % step) { ly += 'L' + f1(X(b)) + ',' + f1(Yp(Y[n])); ls += 'L' + f1(X(b)) + ',' + f1(Yp(S[n])); }
+      var tk = niceTicks(lo, hi, 5), o = '<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + CY + '" stop-opacity=".30"/><stop offset="1" stop-color="' + CY + '" stop-opacity="0"/></linearGradient></defs>';
+      tk.t.forEach(function (t) { var yy = Yp(t), z = Math.abs(t) < 1e-9; o += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + f1(yy) + '" y2="' + f1(yy) + '" stroke="' + IV + '" stroke-opacity="' + (z ? .45 : .09) + '"' + (z ? '' : ' stroke-dasharray="2 5"') + '/><text x="' + (M.l - 10) + '" y="' + f1(yy + 4) + '" text-anchor="end" font-size="12" fill="' + (z ? IV : MUT) + '" font-family="JetBrains Mono">' + (z ? '0%' : sp(t, tk.step < 1 ? 1 : 0)) + '</text>'; });
+      var nt = W < 620 ? 4 : 6; for (var k = 0; k <= nt; k++) { var ii = a + Math.round(k * n / nt); o += '<text x="' + f1(X(ii)) + '" y="' + (H - 8) + '" text-anchor="' + (k === 0 ? 'start' : k === nt ? 'end' : 'middle') + '" font-size="12" fill="' + MUT + '" font-family="JetBrains Mono">' + fdate(ser.t[ii], n > 300) + '</text>'; }
+      o += '<path d="' + ly + ' L' + f1(X(b)) + ',' + f1(Yp(0)) + ' L' + f1(X(a)) + ',' + f1(Yp(0)) + ' Z" fill="url(#pcg)"/><path d="' + ls + '" fill="none" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="4 5"/><path d="' + ly + '" fill="none" stroke="' + IV + '" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>';
+      if (st.sel) {
+        var sa = Math.min(st.sel[0], st.sel[1]), sb = Math.max(st.sel[0], st.sel[1]), seg = '';
+        for (i = sa; i <= sb; i += step) seg += (seg ? 'L' : 'M') + f1(X(i)) + ',' + f1(Yp(Y[i - a])); seg += 'L' + f1(X(sb)) + ',' + f1(Yp(Y[sb - a]));
+        o += '<rect x="' + f1(X(sa)) + '" y="' + M.t + '" width="' + f1(Math.max(1, X(sb) - X(sa))) + '" height="' + (H - M.t - M.b) + '" fill="' + CY + '" opacity=".13"/><line x1="' + f1(X(sa)) + '" x2="' + f1(X(sa)) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="' + CY + '"/><line x1="' + f1(X(sb)) + '" x2="' + f1(X(sb)) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="' + CY + '"/><path d="' + seg + '" fill="none" stroke="' + CY + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+      }
+      // end-of-line tags
+      var yE = Yp(Y[n]), sE = Yp(S[n]); if (Math.abs(yE - sE) < 17) { if (yE <= sE) { yE -= 9; sE += 9; } else { yE += 9; sE -= 9; } }
+      o += '<text x="' + (W - M.r + 8) + '" y="' + f1(yE + 4) + '" font-size="13" font-weight="700" fill="' + IV + '" font-family="Inter Tight">You ' + sp(Y[n]) + '</text><text x="' + (W - M.r + 8) + '" y="' + f1(sE + 4) + '" font-size="13" font-weight="700" fill="' + GOLD + '" font-family="Inter Tight">S&amp;P ' + sp(S[n]) + '</text>';
+      if (st.hov != null) { var h = st.hov, hx = X(h); o += '<line x1="' + f1(hx) + '" x2="' + f1(hx) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="' + CY + '" stroke-opacity=".8"/><circle cx="' + f1(hx) + '" cy="' + f1(Yp(S[h - a])) + '" r="5" fill="' + GOLD + '"/><circle cx="' + f1(hx) + '" cy="' + f1(Yp(Y[h - a])) + '" r="6" fill="' + IV + '" stroke="' + CY + '" stroke-width="2"/>'; }
+      var svg = $('pc-svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = o;
+      // summary
+      var ra = st.sel ? Math.min(st.sel[0], st.sel[1]) : a, rb = st.sel ? Math.max(st.sel[0], st.sel[1]) : b, rs = rangeStats(ra, rb), ah = rs.you - rs.mk;
+      function box(l, v, c, d) { return '<div class="pc-s"><span>' + l + '</span><b class="' + c + '">' + v + '</b><i>' + d + '</i></div>'; }
+      $('pc-sum').innerHTML = '<div class="pc-cap">' + (st.sel ? '<span class="pc-tag">HIGHLIGHTED</span> ' : 'SHOWING ') + fdate(ser.t[ra], true) + ' → ' + fdate(ser.t[rb], true) + (st.sel ? ' <button class="pc-link" data-z="sel">Zoom to this</button><button class="pc-link" data-z="clr">Clear</button>' : '') + '</div><div class="pc-row">' + box('YOU', sp(rs.you), cls(rs.you), usd(rs.usd) + ' on today’s holdings') + box('S&amp;P 500', sp(rs.mk), 'gd', 'The market, same dates') + box('AHEAD OF THE MARKET', sp(ah), cls(ah), ah >= 0 ? 'You beat the S&P here' : 'The S&P did better here') + box('BIGGEST DROP', sp(rs.dd), 'dn', 'Peak to low in this period') + '</div>';
+      var wins = $('pc-win').children, cur = null; [].forEach.call(wins, function (bb) { var w = bb.getAttribute('data-w'), ia = startIdx(ser, w); bb.classList.toggle('on', ia === st.a && st.b === N - 1); });
+      drawMini();
+    }
+    function drawMini() {
+      var box = $('pc-mini'), w = Math.max(320, box.clientWidth || 900), h = 56, lo = Math.min.apply(null, ser.v), hi = Math.max.apply(null, ser.v), d = '', i, step = Math.max(1, Math.floor(N / (w / 2)));
+      for (i = 0; i < N; i += step) d += (d ? 'L' : 'M') + f1(i / (N - 1) * w) + ',' + f1(6 + (h - 12) * (1 - (ser.v[i] - lo) / ((hi - lo) || 1)));
+      var x1 = st.a / (N - 1) * w, x2 = st.b / (N - 1) * w, sv = $('pc-msvg'); sv.setAttribute('viewBox', '0 0 ' + w + ' ' + h); sv.setAttribute('height', h);
+      sv.innerHTML = '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="' + IV + '" opacity=".04" rx="8"/><path d="' + d + '" fill="none" stroke="' + MUT + '" stroke-width="1.5"/><rect x="0" y="0" width="' + f1(x1) + '" height="' + h + '" fill="#04070D" opacity=".55"/><rect x="' + f1(x2) + '" y="0" width="' + f1(w - x2) + '" height="' + h + '" fill="#04070D" opacity=".55"/><rect id="pm-win" x="' + f1(x1) + '" y="1" width="' + f1(Math.max(6, x2 - x1)) + '" height="' + (h - 2) + '" rx="7" fill="' + CY + '" fill-opacity=".10" stroke="' + CY + '" stroke-width="1.5" style="cursor:grab"/><rect id="pm-l" x="' + f1(x1 - 4) + '" y="12" width="8" height="' + (h - 24) + '" rx="4" fill="' + CY + '" style="cursor:ew-resize"/><rect id="pm-r" x="' + f1(x2 - 4) + '" y="12" width="8" height="' + (h - 24) + '" rx="4" fill="' + CY + '" style="cursor:ew-resize"/>';
+    }
+    // --- main chart pointer handling
+    var svg = $('pc-svg');
+    svg.style.touchAction = 'pan-y';
+    svg.addEventListener('pointerdown', function (e) { if (e.button) return; var i = idxAt(e.clientX); st.drag = { i0: i }; st.sel = null; try { svg.setPointerCapture(e.pointerId); } catch (x) { } draw(); });
+    svg.addEventListener('pointermove', function (e) {
+      var i = idxAt(e.clientX);
+      if (st.drag) { st.sel = [st.drag.i0, i]; st.hov = null; hideTip(); draw(); return; }
+      st.hov = i; draw();
+      var v0 = ser.v[st.a], s0 = ser.spy[st.a], y = (ser.v[i] / v0 - 1) * 100, q = (ser.spy[i] / s0 - 1) * 100;
+      showTip('<b>' + fdate(ser.t[i], true) + '</b><div class="tr"><span>You</span><b class="' + cls(y) + '">' + sp(y) + '</b></div><div class="tr"><span>S&amp;P 500</span><b class="gd">' + sp(q) + '</b></div><div class="tr"><span>Ahead by</span><b class="' + cls(y - q) + '">' + sp(y - q) + '</b></div><div class="hint">Return since ' + fdate(ser.t[st.a]) + '</div>', e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointerup', function () { if (st.drag) { if (!st.sel || Math.abs(st.sel[0] - st.sel[1]) < 2) st.sel = null; st.drag = null; draw(); } });
+    svg.addEventListener('pointerleave', function () { if (!st.drag) { st.hov = null; hideTip(); draw(); } });
+    svg.addEventListener('dblclick', function (e) { zoom(0.5, idxAt(e.clientX)); });
+    svg.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : 0.8, idxAt(e.clientX)); }
+      else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); pan(Math.round(e.deltaX / 8)); }
+    }, { passive: false });
+    svg.addEventListener('keydown', function (e) {
+      var len = st.b - st.a;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); pan(-Math.max(1, Math.round(len / 10))); } else if (e.key === 'ArrowRight') { e.preventDefault(); pan(Math.max(1, Math.round(len / 10))); }
+      else if (e.key === '+' || e.key === '=') zoom(0.7); else if (e.key === '-') zoom(1.4); else if (e.key === 'Escape') { st.sel = null; draw(); }
+    });
+    // --- toolbar + summary buttons
+    host.addEventListener('click', function (e) {
+      var w = e.target.closest('[data-w]'), z = e.target.closest('[data-z]');
+      if (w) { st.a = startIdx(ser, w.getAttribute('data-w')); st.b = N - 1; st.sel = null; clampView(); draw(); }
+      if (z) { var k = z.getAttribute('data-z'); if (k === 'in') zoom(0.6); else if (k === 'out') zoom(1.6); else if (k === 'reset') { st.a = startIdx(ser, 'YTD'); st.b = N - 1; st.sel = null; clampView(); draw(); } else if (k === 'clr') { st.sel = null; draw(); } else if (k === 'sel' && st.sel) { var x0 = Math.min(st.sel[0], st.sel[1]), x1 = Math.max(st.sel[0], st.sel[1]); st.a = x0; st.b = x1; st.sel = null; clampView(); draw(); } }
+    });
+    // --- overview strip: drag the window or its edges
+    var msv = $('pc-msvg'), md = null; msv.style.touchAction = 'none';
+    function mi(e) { var r = msv.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (N - 1)); }
+    msv.addEventListener('pointerdown', function (e) {
+      var i = mi(e), id = e.target.id; try { msv.setPointerCapture(e.pointerId); } catch (x) { }
+      if (id === 'pm-l') md = { mode: 'l' }; else if (id === 'pm-r') md = { mode: 'r' };
+      else if (i >= st.a && i <= st.b) md = { mode: 'move', off: i - st.a, len: st.b - st.a };
+      else { var len = st.b - st.a; st.a = i - Math.round(len / 2); st.b = st.a + len; clampView(); st.sel = null; draw(); md = { mode: 'move', off: i - st.a, len: len }; }
+    });
+    msv.addEventListener('pointermove', function (e) {
+      if (!md) return; var i = mi(e); st.sel = null;
+      if (md.mode === 'move') { st.a = i - md.off; st.b = st.a + md.len; clampView(); } else if (md.mode === 'l') st.a = Math.min(i, st.b - 8); else st.b = Math.max(i, st.a + 8);
+      clampView(); draw();
+    });
+    msv.addEventListener('pointerup', function () { md = null; });
+    var rz = null; window.addEventListener('resize', function () { cancelAnimationFrame(rz); rz = requestAnimationFrame(function () { if (document.getElementById('pc-svg')) draw(); }); });
+    clampView(); draw();
   }
 
   /* ---------- shared UI ---------- */
@@ -331,22 +446,11 @@
       }; rd.readAsText(f);
     });
   }
-  function tideHover(m, win) {
-    var box = document.getElementById('pf-tide'); if (!box || !m.ser) return; win = win || 'YTD';
-    var ser = m.ser, i0 = startIdx(ser, win), n = ser.v.length - i0; box.style.position = 'relative';
-    var xh = document.createElement('div'); xh.className = 'xh'; box.appendChild(xh);
-    box.onmousemove = function (e) {
-      var r = box.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), i = i0 + Math.round(f * (n - 1)), a = (ser.v[i] / ser.v[i0] - 1) * 100, b = (ser.spy[i] / ser.spy[i0] - 1) * 100, dt = new Date(ser.t[i] * 1000);
-      xh.style.display = 'block'; xh.style.left = (f * 100) + '%';
-      showTip('<b>' + dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '</b><div class="tr"><span>You</span><b class="' + cls(a) + '">' + pct(a, 1, true) + '</b></div><div class="tr"><span>S&amp;P 500</span><b class="gd">' + pct(b, 1, true) + '</b></div><div class="tr"><span>Ahead by</span><b class="' + cls(a - b) + '">' + pct(a - b, 1, true) + '</b></div>', e.clientX, e.clientY);
-    };
-    box.onmouseleave = function () { xh.style.display = 'none'; hideTip(); };
-  }
   function setSync() { var el = document.getElementById('pf-sync'); if (!el) return; var b = S.broker || {}; el.innerHTML = '<span class="pf-dot"></span>' + (b.connected ? 'BROKER CONNECTED' : 'SIGNED IN'); }
 
   /* ---------- pages ---------- */
   function pagePortfolio() {
-    TIPS = {}; var m = compute(), d = dividends(m), win = 'YTD';
+    TIPS = {}; var m = compute(), d = dividends(m);
     var st = m.stats, wr = m.ser ? windowRet(m.ser, 'YTD') : { p: null, s: null };
     var vs = wr.p != null && wr.s != null ? wr.p - wr.s : null;
     var legend = [['Stocks', CY], ['Index ETFs', VIO], ['Dividend stocks', MINT], ['Cash', GOLD]].map(function (x) { return '<span style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:50%;background:' + x[1] + '"></span>' + x[0] + '</span>'; }).join('');
@@ -356,7 +460,7 @@
     var rows = rowsHtml(m.pos);
     CUR = { m: m, d: d };
     $root.innerHTML = banner() + '<div class="pf-grid"><div class="pf-dial">' + portfolioDial(m, d) + '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;font-size:13px;color:' + MUT + ';margin-top:6px">' + legend + '</div><div style="text-align:center;font-size:13px;color:' + MUT + ';margin-top:6px">Bigger planet = bigger position. Gold spikes = dividends. Blue needle = today.</div></div>' +
-      '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">' + mono('THE NUMBERS') + mono('YTD', GOLD) + '</div>' +
+      '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">' + '<div class="kn">Key numbers</div>' + mono('This year', GOLD) + '</div>' +
       rd('TOTAL RETURN', pct(m.retPct, 1, true), m.cost ? usd(m.gain) + ' on your cost basis' : 'Add your average cost to see this', cls(m.retPct)) +
       rd('TODAY', pct(m.dayPct, 2, true), usd(m.day) + ' since yesterday’s close', cls(m.day)) +
       rd('DIVIDENDS', usd(d.recvYtd), d.estimated ? 'Estimated this year' : 'Received this year', 'gd') +
@@ -365,9 +469,9 @@
       rd('MAX DRAWDOWN', st ? pct(st.dd, 1) : '—', 'Worst fall from a peak, last year', 'dn') +
       rd('BETA · SHARPE', st ? (st.beta != null ? st.beta.toFixed(2) : '—') + ' · ' + (st.sharpe != null ? st.sharpe.toFixed(2) : '—') : '—', 'Market sensitivity and return per unit of risk') +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">' + (S.broker && S.broker.connected ? '<button class="btn" data-act="sync">Sync now</button>' : '<a class="btn" href="import.html">Connect broker</a>') + '<button class="btn" data-act="add">Add holdings</button><a class="btn pri" href="compare.html">Compare with the greats</a></div>' + notes(m) + '</div></div>' +
-      (m.ser ? '<section class="pf-sec"><div class="top"><div class="h2">The tide</div><div id="pf-wins" style="display:flex;gap:6px">' + ['1M', '3M', 'YTD', '1Y'].map(function (w) { return '<button class="btn' + (w === win ? ' pri' : '') + '" data-win="' + w + '" style="padding:7px 14px;font-size:13px">' + w + '</button>'; }).join('') + '</div></div><div style="border-top:1px solid ' + HAIR + '" id="pf-tide">' + tide(m.ser, win) + '</div><div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:18px">' + mono('<span style="color:' + IV + '">━</span> your holdings') + mono('<span style="color:' + GOLD + '">┅</span> S&amp;P 500') + mono('Shows what today’s holdings would have done') + '</div></section>' : '') +
-      '<section class="pf-sec"><div class="top"><div class="h2">The skyline</div>' + mono('LARGEST 12 POSITIONS') + '</div><div class="sky">' + sky + '</div></section>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">Every position</div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:16px;min-width:520px"><thead><tr style="text-align:left;border-bottom:1px solid ' + HAIR + '">' + [['NAME', 'symbol'], ['WEIGHT', 'w'], ['VALUE', 'value'], ['TODAY', 'dayPct'], ['RETURN', 'ret']].map(function (h) { return '<th data-sort="' + h[1] + '" tabindex="0" role="button" style="cursor:pointer;"padding:8px 8px 10px 0;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:' + MUT + ';font-weight:400">' + h[0] + ' <span class="ar"></span></th>'; }).join('') + '</tr></thead><tbody id="pf-tbody">' + rows + '</tbody></table></div></section>' + foot() + dlg();
+      (m.ser ? '<section class="pf-sec"><div class="top"><div class="h2">Performance vs the S&amp;P 500</div>' + mono('What today’s holdings would have done') + '</div><div id="pf-perf" style="border-top:1px solid ' + HAIR + ';padding-top:16px"></div></section>' : '') +
+      '<section class="pf-sec"><div class="top"><div class="h2">Biggest holdings</div>' + mono('Top 12 by value') + '</div><div class="sky">' + sky + '</div></section>' +
+      '<section class="pf-sec"><div class="top"><div class="h2">All holdings</div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:16px;min-width:520px"><thead><tr style="text-align:left;border-bottom:1px solid ' + HAIR + '">' + [['NAME', 'symbol'], ['WEIGHT', 'w'], ['VALUE', 'value'], ['TODAY', 'dayPct'], ['RETURN', 'ret']].map(function (h) { return '<th data-sort="' + h[1] + '" tabindex="0" role="button" style="cursor:pointer;"padding:8px 8px 10px 0;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:' + MUT + ';font-weight:400">' + h[0] + ' <span class="ar"></span></th>'; }).join('') + '</tr></thead><tbody id="pf-tbody">' + rows + '</tbody></table></div></section>' + foot() + dlg();
     wire(); setSync();
     var sortKey = 'value', sortDir = -1;
     var thead = document.querySelector('thead');
@@ -377,9 +481,7 @@
       document.getElementById('pf-tbody').innerHTML = rowsHtml(list);
       [].forEach.call(thead.querySelectorAll('.ar'), function (a) { a.textContent = ''; }); th.querySelector('.ar').textContent = sortDir < 0 ? '↓' : '↑';
     });
-    tideHover(m);
-    var w = document.getElementById('pf-wins');
-    if (w) w.addEventListener('click', function (e) { var b = e.target.closest('[data-win]'); if (!b) return; win = b.getAttribute('data-win'); document.getElementById('pf-tide').innerHTML = tide(m.ser, win); tideHover(m, win); [].forEach.call(w.children, function (x) { x.classList.toggle('pri', x === b); }); });
+    perfMount(m); hydrateLogos($root);
   }
   function pageDividends() {
     var m = compute(), d = dividends(m), goal = Number(S.prefs.monthly_goal) || 0; CUR = { m: m, d: d }; TIPS = {};
@@ -388,14 +490,14 @@
     var mx = d.bySym.length ? d.bySym[0].v : 1;
     var inc = d.bySym.slice(0, 10).map(function (x) { var c = COL[x.cls] || CY; return '<div style="display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid ' + HAIR + '">' + mono(esc(x.s)) + '<div style="flex:1;height:3px;background:' + HAIR + '"><div style="width:' + (x.v / mx * 100).toFixed(0) + '%;height:3px;background:' + c + ';box-shadow:0 0 12px ' + c + '"></div></div><span class="serif" style="font-size:26px">' + usd(x.v) + '</span></div>'; }).join('') || '<div style="color:' + MUT + ';padding:12px 0;border-top:1px solid ' + HAIR + '">None of your holdings paid a dividend in the last year.</div>';
     $root.innerHTML = banner() + '<div class="pf-grid"><div class="pf-dial">' + dividendDial(m, d) + '<div style="text-align:center;font-size:13px;color:' + MUT + ';margin-top:6px">Solid wedges = income this year. Dashed = projected from each holding’s last payments.</div></div>' +
-      '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">' + mono('THE NUMBERS') + mono('NEXT 12 MONTHS ' + usd(m.income), GOLD) + '</div>' +
+      '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">' + '<div class="kn">Key numbers</div>' + mono('Next 12 months ' + usd(m.income), GOLD) + '</div>' +
       rd('FORWARD YIELD', pct(m.fwdYield, 2), 'On what you hold today') + rd('YIELD ON COST', m.yoc == null ? '—' : pct(m.yoc, 2), 'What your original money earns', 'gd') +
       rd('MONTHLY RATE', usd(m.income / 12), 'Projected, averaged over a year', 'up') + rd('PAYERS', d.payers + ' of ' + d.holdings, 'Holdings that paid a dividend last year') +
       rd('RAISES', String(d.raised.length), d.raised.length ? 'Raised their last payout: ' + esc(d.raised.slice(0, 4).map(function (p) { return p.symbol; }).join(', ')) : 'No holding raised its last payout', d.raised.length ? 'up' : '') +
       '<div style="margin-top:26px">' + mono('MONTHLY INCOME GOAL') + '<div style="display:flex;gap:10px;align-items:center;margin-top:10px"><input id="pf-goal" inputmode="decimal" value="' + (goal || '') + '" placeholder="800" aria-label="Monthly income goal in dollars" style="width:130px;font:inherit;font-size:18px;padding:10px 14px;border-radius:12px;border:1px solid ' + HAIR + ';background:rgba(255,255,255,.04);color:' + IV + '"><button class="btn" id="pf-goalb">Save goal</button><span class="pf-msg" id="pf-goalm" style="margin:0"></span></div></div>' +
       '<div style="margin-top:26px">' + mono('ALERTS BY EMAIL' + (S.email ? ' TO ' + esc(S.email).toUpperCase() : '')) + '<div style="height:6px"></div>' + tog('on_payout', 'Payout received', 'The day money lands') + tog('on_raise', 'Dividend raised', 'When a holding increases its payout') + tog('on_cut', 'Dividend cut', 'Before you notice it in your balance') + tog('on_exdiv', 'Payment coming up', 'About 3 days before, estimated from the usual schedule') + '<div class="pf-msg" id="pf-almsg"></div></div>' + notes(m) + '</div></div>' +
       '<section class="pf-sec"><div class="top"><div class="h2">Landing in the next 30 days</div></div><div class="tape">' + tape + '</div></section>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">Where it comes from</div>' + mono('PROJECTED YEARLY INCOME') + '</div>' + inc + '</section>' + foot() + dlg();
+      '<section class="pf-sec"><div class="top"><div class="h2">Income by holding</div>' + mono('Projected over the next year') + '</div>' + inc + '</section>' + foot() + dlg();
     wire(); setSync();
     function save(patch, el) {
       if (S.demo) { el.textContent = 'Sample portfolio: alerts save once you add your own holdings.'; return; }
@@ -447,5 +549,5 @@
     }).catch(function (e) { console.error(e); $root.innerHTML = '<div class="load mono">Something went wrong loading this page. Please refresh.</div>'; });
   }
   document.addEventListener('DOMContentLoaded', function () { $root = document.getElementById('pf-root'); start(); });
-  window.QSPF = { _compute: function () { return compute(); }, _dividends: function (m) { return dividends(m); }, _state: function () { return S; }, _setState: function (x) { S = x; }, _stats: stats, _tide: tide };
+  window.QSPF = { _compute: function () { return compute(); }, _dividends: function (m) { return dividends(m); }, _state: function () { return S; }, _setState: function (x) { S = x; }, _stats: stats };
 })();
