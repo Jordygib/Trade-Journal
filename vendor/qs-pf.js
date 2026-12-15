@@ -1,4 +1,4 @@
-/* Quillstrike portfolio pages (Portfolio, Dividends, Compare). One file, three renderers chosen by body[data-pf]. */
+/* Quillstrike portfolio pages (Portfolio, Income, Options, Compare). One file, renderers chosen by body[data-pf]. */
 (function () {
   'use strict';
   var IV = '#F3EEE2', MUT = '#9AA3B2', GOLD = '#E8C468', CY = '#5CC8FF', MINT = '#6EE7B7', VIO = '#B39DFF', HAIR = 'rgba(243,238,226,.14)';
@@ -222,142 +222,19 @@
     return { month: month, proj: proj, events: events, upcoming: up.slice(0, 8), recvYtd: recvYtd, estimated: !haveBroker, payers: payers.length, holdings: nh, raised: raised, bySym: bySym, monthlyRate: m.income / 12, yr: yr, cal: cal, recent: recent, streak: streak };
   }
 
-  /* ---------- svg: the dial ---------- */
-  function dialSvg() {
-    var s = '';
-    for (var i = 0; i < 60; i++) { var a = -90 + i * 6, maj = i % 5 === 0, p1 = pol(392, a), p2 = pol(392 + (maj ? 14 : 6), a); s += '<line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(p2[0]) + '" y2="' + f1(p2[1]) + '" stroke="' + IV + '" stroke-opacity="' + (maj ? .5 : .2) + '" stroke-width="' + (maj ? 1.6 : 1) + '"/>'; }
-    MONTHS.forEach(function (mm, i) { var p = pol(424, -90 + i * 30 + 15); s += '<text x="' + f1(p[0]) + '" y="' + f1(p[1] + 4) + '" text-anchor="middle" font-size="11" letter-spacing="2" fill="' + MUT + '" font-family="JetBrains Mono">' + mm + '</text>'; });
-    return s + '<circle cx="' + C + '" cy="' + C + '" r="392" fill="none" stroke="' + IV + '" stroke-opacity=".18"/>';
-  }
-  function needle() { var n = new Date(), ang = -90 + (n.getMonth() + (n.getDate() - 1) / new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate()) * 30, a = pol(60, ang), b = pol(440, ang); return '<line x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '" stroke="' + CY + '" stroke-width="1.5"/><circle cx="' + f1(b[0]) + '" cy="' + f1(b[1]) + '" r="5" fill="' + CY + '"/>'; }
   var COL = { stock: CY, etf: VIO, div: MINT, cash: GOLD };
-  function allocRing(m) {
-    var g = { stock: 0, etf: 0, div: 0, cash: 0 }, tot = 0; m.pos.forEach(function (p) { g[p.cls] += p.value; tot += p.value; }); if (!tot) return '';
-    var names = { stock: 'Stocks', etf: 'Index ETFs', div: 'Dividend stocks', cash: 'Cash' }, a = -90, o = '', ks = ['stock', 'etf', 'div', 'cash'].filter(function (k) { return g[k] > 0; });
-    ks.forEach(function (k) {
-      var sw = g[k] / tot * 360, gap = ks.length > 1 ? 2.4 : 0, a1 = a + Math.max(0.5, sw - gap), p0 = pol(442, a), p1 = pol(442, a1), id = 'a' + k; TIPS[id] = '<b>' + names[k] + '</b><div class="tr"><span>Share of portfolio</span><b>' + pct(g[k] / tot * 100, 1) + '</b></div><div class="tr"><span>Value</span><b>' + usd(g[k]) + '</b></div>';
-      o += ks.length === 1 ? '<circle cx="' + C + '" cy="' + C + '" r="442" fill="none" stroke="' + COL[k] + '" stroke-width="7" filter="url(#gl2)" data-tipid="' + id + '" class="al"/>' : '<path class="al" data-tipid="' + id + '" d="M' + f1(p0[0]) + ',' + f1(p0[1]) + ' A442,442 0 ' + (a1 - a > 180 ? 1 : 0) + ' 1 ' + f1(p1[0]) + ',' + f1(p1[1]) + '" fill="none" stroke="' + COL[k] + '" stroke-width="7" stroke-linecap="round" filter="url(#gl2)"/>';
-      a += sw;
-    });
-    return o;
-  }
-  function glowDefs() {
-    return '<defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="gl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="cg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + CY + '" stop-opacity=".16"/><stop offset="1" stop-color="' + CY + '" stop-opacity="0"/></radialGradient></defs>';
-  }
-  function orbit(m, events) {
-    var s = glowDefs() + dialSvg() + allocRing(m) + '<circle cx="' + C + '" cy="' + C + '" r="330" fill="url(#cg)" pointer-events="none"/>';
-    var max = 1; events.forEach(function (e) { if (e.a > max) max = e.a; });
-    events.forEach(function (e) {
-      var d = new Date(e.t * 1000), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), ang = -90 + (d.getMonth() + (d.getDate() - 1) / dim) * 30, len = 12 + Math.sqrt(e.a / max) * 52;
-      var p1 = pol(388, ang), p2 = pol(388 - len, ang), col = e.past ? GOLD : IV;
-      var tid = 'e' + e.s + Math.round(e.t); TIPS[tid] = '<div style="display:flex;align-items:center;gap:10px">' + lg(e.s, 28) + '<div><b>' + esc(e.s) + '</b> dividend</div></div><div class="tr"><span>' + (e.past ? 'Paid' : 'Expected') + '</span><b>' + MONTHS[d.getMonth()] + ' ' + d.getDate() + '</b></div><div class="tr"><span>Amount</span><b class="gd">' + usd(e.a, 2) + '</b></div>';
-      s += '<g data-tipid="' + esc(tid) + '" class="sp"><line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(pol(388 - len - 14, ang)[0]) + '" y2="' + f1(pol(388 - len - 14, ang)[1]) + '" stroke="transparent" stroke-width="16"/></g><line x1="' + f1(p1[0]) + '" y1="' + f1(p1[1]) + '" x2="' + f1(p2[0]) + '" y2="' + f1(p2[1]) + '" stroke="' + col + '" stroke-width="3" stroke-linecap="round" opacity="' + (e.past ? .95 : .4) + '" pointer-events="none"' + (e.past ? ' filter="url(#gl2)"' : '') + '/><circle cx="' + f1(p1[0]) + '" cy="' + f1(p1[1]) + '" r="3.4" fill="' + col + '" opacity="' + (e.past ? 1 : .5) + '" pointer-events="none"/>';
-    });
-    var rings = { cash: 125, stock: 195, div: 258, etf: 318 };
-    Object.keys(rings).forEach(function (k) { s += '<circle cx="' + C + '" cy="' + C + '" r="' + rings[k] + '" fill="none" stroke="' + IV + '" stroke-opacity=".13" stroke-dasharray="2 7"/>'; });
-    var byCls = {}; m.pos.forEach(function (p) { (byCls[p.cls] = byCls[p.cls] || []).push(p); });
-    var rank = {}; m.pos.forEach(function (p, i) { rank[p.symbol] = i; });
-    var mover = null; m.pos.forEach(function (p) { if (p.type !== 'cash' && Math.abs(p.dayPct) > 0.05 && (!mover || Math.abs(p.dayPct) > Math.abs(mover.dayPct))) mover = p; });
-    var SPD = { cash: 260, stock: 340, div: 420, etf: 520 };
-    function arcP(r, a0, a1) { var p0 = pol(r, a0), p1 = pol(r, a1); return 'M' + f1(p0[0]) + ',' + f1(p0[1]) + ' A' + r + ',' + r + ' 0 0 1 ' + f1(p1[0]) + ',' + f1(p1[1]); }
-    Object.keys(byCls).forEach(function (k) {
-      var arr = byCls[k], n = arr.length, off = k === 'cash' ? 300 : k === 'stock' ? 25 : k === 'div' ? 70 : 330, dur = SPD[k], c = COL[k], dir = (k === 'etf' || k === 'stock') ? 360 : -360, R = rings[k];
-      var items = arr.map(function (p, i) { var ang = off + i * (360 / n); return { p: p, ang: ang, pp: pol(R, ang), sz: Math.max(11, Math.min(28, Math.sqrt(p.w) * 6.2)) }; });
-      s += '<g>' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + C + ' ' + C + '" to="' + (-dir) + ' ' + C + ' ' + C + '" dur="' + dur + 's" repeatCount="indefinite"/>');
-      for (var q = 0; q < items.length - 1; q++) s += '<line x1="' + f1(items[q].pp[0]) + '" y1="' + f1(items[q].pp[1]) + '" x2="' + f1(items[q + 1].pp[0]) + '" y2="' + f1(items[q + 1].pp[1]) + '" stroke="' + c + '" stroke-opacity=".26" stroke-dasharray="3 6" pointer-events="none"/>';
-      items.forEach(function (it) { [[14, .55], [30, .32], [52, .16], [80, .07]].forEach(function (t, z) { s += '<path d="' + arcP(R, it.ang - t[0], it.ang - (z ? [14, 30, 52][z - 1] : 0)) + '" stroke="' + c + '" stroke-width="' + Math.max(2, it.sz * .2).toFixed(1) + '" fill="none" stroke-linecap="round" opacity="' + t[1] + '" pointer-events="none"/>'; }); });
-      items.forEach(function (it) {
-        var p = it.p, pp = it.pp, sz = it.sz, id = 'p' + p.symbol; TIPS[id] = tipHtml(p);
-        s += '<g class="pl" data-sym="' + esc(p.symbol) + '" data-tipid="' + esc(id) + '" tabindex="0" role="button" aria-label="' + esc(p.symbol) + ', ' + usd(p.value) + ', ' + pct(p.w, 1) + ' of portfolio">';
-        if (mover && mover.symbol === p.symbol) { s += (REDUCED ? '<circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz + 16) + '" fill="none" stroke="' + c + '" stroke-opacity=".4"/>' : [0, 1.3].map(function (dl) { return '<circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz) + '" fill="none" stroke="' + c + '" pointer-events="none"><animate attributeName="r" from="' + f1(sz) + '" to="' + f1(sz + 38) + '" dur="2.6s" begin="' + dl + 's" repeatCount="indefinite"/><animate attributeName="opacity" from=".7" to="0" dur="2.6s" begin="' + dl + 's" repeatCount="indefinite"/></circle>'; }).join('')); }
-        s += '<circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.4) + '" fill="' + c + '" opacity="0" class="hit"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz * 2.1) + '" fill="' + c + '" opacity=".13" class="glow"/><circle cx="' + f1(pp[0]) + '" cy="' + f1(pp[1]) + '" r="' + f1(sz) + '" fill="' + c + '" class="core" filter="url(#gl2)"/>';
-        var inner = p.type === 'cash' ? moneySvg(pp[0], pp[1], sz) : (function () { var L = Math.max(2, p.symbol.length), fs = Math.max(7, Math.min(sz * 0.72, sz * 1.75 / (L * 0.62))); return '<text class="tk" x="' + f1(pp[0]) + '" y="' + f1(pp[1] + fs * 0.35) + '" text-anchor="middle" font-size="' + f1(fs) + '" font-weight="700" fill="#04070D" font-family="Inter Tight" pointer-events="none">' + esc(p.symbol.slice(0, 5)) + '</text>'; })();
-        var under = (rank[p.symbol] < 14 || n <= 4) ? '<text x="' + f1(pp[0]) + '" y="' + f1(pp[1] + sz + 15) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".9" pointer-events="none">' + esc(p.symbol.length > 8 ? p.symbol.slice(0, 8) : p.symbol) + '</text>' : '';
-        var badge = mover && mover.symbol === p.symbol ? '<g pointer-events="none"><rect x="' + f1(pp[0] + sz * .6) + '" y="' + f1(pp[1] - sz - 30) + '" width="78" height="24" rx="12" fill="rgba(6,10,18,.92)" stroke="' + (p.dayPct >= 0 ? MINT : VIO) + '"/><text x="' + f1(pp[0] + sz * .6 + 12) + '" y="' + f1(pp[1] - sz - 14) + '" font-size="12" font-weight="800" fill="' + (p.dayPct >= 0 ? MINT : VIO) + '" font-family="Inter Tight">' + (p.dayPct >= 0 ? '▲ ' : '▼ ') + Math.abs(p.dayPct).toFixed(1) + '%</text></g>' : '';
-        s += '<g class="cr" data-logo="' + (p.type !== 'cash' ? esc(p.symbol) : '') + '" data-px="' + f1(pp[0]) + '" data-py="' + f1(pp[1]) + '" data-r="' + f1(sz) + '">' + (REDUCED ? '' : '<animateTransform attributeName="transform" type="rotate" from="0 ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" to="' + dir + ' ' + f1(pp[0]) + ' ' + f1(pp[1]) + '" dur="' + dur + 's" repeatCount="indefinite"/>') + inner + under + badge + '</g></g>';
-      });
-      s += '</g>';
-    });
-    return s + needle();
-  }
   function moneySvg(x, y, sz) {
     var w = sz * 1.5, h = sz * 0.95;
     return '<g pointer-events="none"><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(sz * 0.93) + '" fill="#F3EEE2"/><rect x="' + f1(x - w / 2) + '" y="' + f1(y - h / 2) + '" width="' + f1(w) + '" height="' + f1(h) + '" rx="' + f1(sz * 0.12) + '" fill="#2FAE74" stroke="#146B45" stroke-width="1.4"/><rect x="' + f1(x - w / 2 + 2.4) + '" y="' + f1(y - h / 2 + 2.4) + '" width="' + f1(w - 4.8) + '" height="' + f1(h - 4.8) + '" rx="' + f1(sz * 0.07) + '" fill="none" stroke="#BFF2D8" stroke-width=".8" opacity=".8"/><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + f1(h * 0.34) + '" fill="#BFF2D8" stroke="#146B45" stroke-width=".9"/><text x="' + f1(x) + '" y="' + f1(y + h * 0.2) + '" text-anchor="middle" font-size="' + f1(h * 0.52) + '" font-weight="800" fill="#0E5A3A" font-family="Georgia,serif">$</text><circle cx="' + f1(x - w * 0.36) + '" cy="' + f1(y) + '" r="' + f1(sz * 0.07) + '" fill="#BFF2D8"/><circle cx="' + f1(x + w * 0.36) + '" cy="' + f1(y) + '" r="' + f1(sz * 0.07) + '" fill="#BFF2D8"/></g>';
   }
-
-  /* ---------- logos: the same icon everywhere a stock appears ---------- */
-  var LOGO = {}, WAIT = {};
-  var DOM = { AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz', AMZN: 'amazon.com', NVDA: 'nvidia.com', META: 'meta.com', TSLA: 'tesla.com', BRK: 'berkshirehathaway.com', 'BRK-B': 'berkshirehathaway.com', 'BRK-A': 'berkshirehathaway.com', JPM: 'jpmorganchase.com', V: 'visa.com', MA: 'mastercard.com', UNH: 'uhc.com', XOM: 'exxonmobil.com', CVX: 'chevron.com', JNJ: 'jnj.com', PG: 'pg.com', KO: 'coca-cola.com', PEP: 'pepsico.com', WMT: 'walmart.com', COST: 'costco.com', HD: 'homedepot.com', MCD: 'mcdonalds.com', DIS: 'disney.com', NFLX: 'netflix.com', AMD: 'amd.com', INTC: 'intel.com', CSCO: 'cisco.com', ORCL: 'oracle.com', IBM: 'ibm.com', CRM: 'salesforce.com', ADBE: 'adobe.com', AVGO: 'broadcom.com', QCOM: 'qualcomm.com', TXN: 'ti.com', PYPL: 'paypal.com', SQ: 'block.xyz', SHOP: 'shopify.com', UBER: 'uber.com', ABNB: 'airbnb.com', PLTR: 'palantir.com', SOFI: 'sofi.com', COIN: 'coinbase.com', HOOD: 'robinhood.com', O: 'realtyincome.com', MAIN: 'mainstreetcapital.com', STAG: 'stagcapital.com', T: 'att.com', VZ: 'verizon.com', MO: 'altria.com', PM: 'pmi.com', ABBV: 'abbvie.com', PFE: 'pfizer.com', MRK: 'merck.com', LLY: 'lilly.com', BMY: 'bms.com', AMGN: 'amgen.com', GILD: 'gilead.com', CAT: 'caterpillar.com', DE: 'deere.com', BA: 'boeing.com', LMT: 'lockheedmartin.com', GE: 'ge.com', HON: 'honeywell.com', MMM: '3m.com', UPS: 'ups.com', FDX: 'fedex.com', NKE: 'nike.com', SBUX: 'starbucks.com', TGT: 'target.com', LOW: 'lowes.com', BAC: 'bankofamerica.com', WFC: 'wellsfargo.com', C: 'citigroup.com', GS: 'goldmansachs.com', MS: 'morganstanley.com', AXP: 'americanexpress.com', BLK: 'blackrock.com', SCHW: 'schwab.com', F: 'ford.com', GM: 'gm.com', SPY: 'ssga.com', VOO: 'vanguard.com', VTI: 'vanguard.com', VXUS: 'vanguard.com', VUG: 'vanguard.com', VYM: 'vanguard.com', VNQ: 'vanguard.com', BND: 'vanguard.com', VT: 'vanguard.com', QQQ: 'invesco.com', QQQM: 'invesco.com', SCHD: 'schwab.com', SCHG: 'schwab.com', SCHB: 'schwab.com', JEPI: 'jpmorgan.com', JEPQ: 'jpmorgan.com', IVV: 'ishares.com', IWM: 'ishares.com', AGG: 'ishares.com', DIA: 'ssga.com', XLK: 'ssga.com', XLF: 'ssga.com', ARKK: 'ark-funds.com', DGRO: 'ishares.com', DVY: 'ishares.com', SPYD: 'ssga.com', HDV: 'ishares.com', VIG: 'vanguard.com', QYLD: 'globalxetfs.com', XYLD: 'globalxetfs.com', RYLD: 'globalxetfs.com', SPLG: 'ssga.com', SPYG: 'ssga.com', TQQQ: 'proshares.com', SQQQ: 'proshares.com', SOXL: 'direxion.com' };
-  function logoSources(sym) {
-    var out = [], d = DOM[sym] || DOM[sym.replace(/\./g, '-')];
-    if (d) out.push('https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(d));
-    out.push('https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym.replace(/-/g, '.')) + '.png', 'https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym) + '.png');
-    return out;
-  }
-  function tryLogo(sym, list, i, done) {
-    if (i >= list.length) { LOGO[sym] = 'bad'; WAIT[sym] = []; return; }
-    var im = new Image(); im.referrerPolicy = 'no-referrer';
-    im.onload = function () { if (im.naturalWidth > 16) { LOGO[sym] = list[i]; done(list[i]); } else tryLogo(sym, list, i + 1, done); };
-    im.onerror = function () { tryLogo(sym, list, i + 1, done); }; im.src = list[i];
-  }
-  function resolveLogo(sym, cb) {
-    var v = LOGO[sym]; if (v === 'bad') return; if (v && v !== 'pending') { cb(v); return; }
-    (WAIT[sym] = WAIT[sym] || []).push(cb); if (v === 'pending') return; LOGO[sym] = 'pending';
-    tryLogo(sym, logoSources(sym), 0, function (url) { var q = WAIT[sym] || []; WAIT[sym] = []; q.forEach(function (f) { f(url); }); });
-  }
+  /* ---------- logos: bundled image files in vendor/logos, ticker letters when there is no file ---------- */
   function lg(sym, px) {
     if (sym === 'CASH') return '<span class="lg has money" style="--s:' + px + 'px"><svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">' + moneySvg(20, 20, 19) + '</svg></span>';
-    return '<span class="lg" data-lg="' + esc(sym) + '" style="--s:' + px + 'px">' + esc(sym.replace(/[^A-Za-z]/g, '').slice(0, 4)) + '</span>';
+    var letters = String(sym || '').replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase(), li = window.QSLogoInfo ? window.QSLogoInfo(sym) : null;
+    if (!li) return '<span class="lg" style="--s:' + px + 'px">' + esc(letters) + '</span>';
+    return '<span class="lg has' + (li.light ? ' lt' : '') + '" style="--s:' + px + 'px"><img src="' + esc(li.src) + '" alt="" loading="lazy" decoding="async" onerror="var s=this.parentNode;s.className=\'lg\';s.textContent=\'' + letters + '\'"></span>';
   }
-  function hydrateHtml(root) {
-    [].forEach.call((root || document).querySelectorAll('.lg[data-lg]:not(.has)'), function (el) {
-      resolveLogo(el.getAttribute('data-lg'), function (url) { if (el.classList.contains('has')) return; el.classList.add('has'); el.innerHTML = '<img src="' + url + '" alt="" referrerpolicy="no-referrer">'; });
-    });
-  }
-  function addLogo(g, url) {
-    var px = +g.getAttribute('data-px'), py = +g.getAttribute('data-py'), r = +g.getAttribute('data-r'), NS = 'http://www.w3.org/2000/svg';
-    if (g.querySelector('image')) return; var disc = document.createElementNS(NS, 'circle'); disc.setAttribute('cx', px); disc.setAttribute('cy', py); disc.setAttribute('r', (r * 0.93).toFixed(1)); disc.setAttribute('fill', '#F3EEE2'); disc.setAttribute('pointer-events', 'none');
-    var im = document.createElementNS(NS, 'image'), z = r * 1.28; im.setAttribute('x', (px - z / 2).toFixed(1)); im.setAttribute('y', (py - z / 2).toFixed(1)); im.setAttribute('width', z.toFixed(1)); im.setAttribute('height', z.toFixed(1)); im.setAttribute('preserveAspectRatio', 'xMidYMid meet'); im.setAttribute('href', url); im.setAttribute('pointer-events', 'none');
-    var tk = g.querySelector('.tk'); g.insertBefore(disc, tk || g.firstChild); g.insertBefore(im, tk || null); if (tk) tk.setAttribute('display', 'none');
-  }
-  function hydrateLogos(root) {
-    [].forEach.call((root || document).querySelectorAll('g.cr[data-logo]'), function (g) { var sym = g.getAttribute('data-logo'); if (sym) resolveLogo(sym, function (url) { addLogo(g, url); }); });
-    hydrateHtml(root);
-  }
-  function bigNum(t, size, color) { return '<text x="' + C + '" y="' + (C + 36) + '" text-anchor="middle" font-size="' + size + '" fill="' + color + '" font-family="Instrument Serif">' + t + '</text>'; }
-  function portfolioDial(m, d) {
-    var t = usd(m.total), size = t.length > 10 ? 46 : t.length > 8 ? 54 : 62, tm = S.loadedAt ? new Date(S.loadedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
-    var s = orbit(m, d.events) +
-      '<circle cx="' + C + '" cy="' + C + '" r="104" fill="none" stroke="' + CY + '" stroke-opacity=".5" filter="url(#gl2)" pointer-events="none">' + (REDUCED ? '' : '<animate attributeName="r" values="102;110;102" dur="4.5s" repeatCount="indefinite"/>') + '</circle><circle cx="' + C + '" cy="' + C + '" r="118" fill="none" stroke="' + CY + '" stroke-opacity=".16" pointer-events="none">' + (REDUCED ? '' : '<animate attributeName="r" values="116;124;116" dur="4.5s" repeatCount="indefinite"/>') + '</circle>' +
-      '<text x="' + C + '" y="' + (C - 12) + '" text-anchor="middle" font-size="11" letter-spacing="3" fill="' + MUT + '" font-family="JetBrains Mono">PORTFOLIO VALUE</text>' + bigNum(t, size, IV) +
-      '<circle cx="' + (C - 66) + '" cy="' + (C + 58) + '" r="3.5" fill="' + (m.day >= 0 ? MINT : VIO) + '" filter="url(#gl2)">' + (REDUCED ? '' : '<animate attributeName="r" values="3;5.5;3" dur="2s" repeatCount="indefinite"/>') + '</circle><text x="' + (C + 6) + '" y="' + (C + 62) + '" text-anchor="middle" font-size="14" fill="' + (m.day >= 0 ? MINT : VIO) + '" font-family="JetBrains Mono">' + pct(m.dayPct, 2, true) + ' TODAY</text>' +
-      '<text x="' + C + '" y="' + (C + 86) + '" text-anchor="middle" font-size="10" letter-spacing="2" fill="' + MUT + '" font-family="JetBrains Mono">' + (S.demo ? 'SAMPLE DATA' : tm ? 'UPDATED ' + tm.toUpperCase() : '') + '</text>';
-    return '<svg viewBox="0 0 900 900" width="100%" role="img" aria-label="Your portfolio as an orbit chart inside a year dial. Planets are holdings and bigger planets are bigger positions. The outer ring shows what you own. Gold spikes are dividend payments by date. The blue needle marks today.">' + s + '</svg>';
-  }
-  function dividendDial(m, d) {
-    var s = glowDefs() + dialSvg(), vals = d.month.map(function (v, i) { return v || d.proj[i]; }), max = Math.max.apply(null, vals.concat([1])), cur = new Date().getMonth();
-    vals.forEach(function (v, i) {
-      if (!v) return; var a0 = -90 + i * 30 + 4, a1 = -90 + i * 30 + 26, r0 = 380, r1 = 380 - Math.max(8, v / max * 190), past = i <= cur && d.month[i] > 0;
-      var p = [pol(r0, a0), pol(r0, a1), pol(r1, a1), pol(r1, a0)];
-      var wid = 'w' + i; TIPS[wid] = '<b>' + MONTHS[i] + '</b> ' + d.yr + '<div class="tr"><span>' + (past ? 'Received' : d.month[i] > 0 ? 'Received' : 'Projected') + '</span><b class="gd">' + usd(v, 2) + '</b></div><div class="tr"><span>vs. monthly goal</span><b>' + (Number(S.prefs.monthly_goal) ? Math.round(v / Number(S.prefs.monthly_goal) * 100) + '%' : 'no goal set') + '</b></div>';
-      s += '<path class="wg" data-tipid="' + wid + '" d="M' + f1(p[0][0]) + ',' + f1(p[0][1]) + ' A' + r0 + ',' + r0 + ' 0 0 1 ' + f1(p[1][0]) + ',' + f1(p[1][1]) + ' L' + f1(p[2][0]) + ',' + f1(p[2][1]) + ' A' + r1 + ',' + r1 + ' 0 0 0 ' + f1(p[3][0]) + ',' + f1(p[3][1]) + ' Z" ' + (past ? 'fill="' + GOLD + '" fill-opacity=".85"' : 'fill="' + GOLD + '" fill-opacity=".12" stroke="' + GOLD + '" stroke-dasharray="4 4"') + '/>';
-      var t = pol(r1 - 16, (a0 + a1) / 2); if (r0 - r1 > 24) s += '<text x="' + f1(t[0]) + '" y="' + f1(t[1] + 4) + '" text-anchor="middle" font-size="11" fill="' + IV + '" font-family="JetBrains Mono" opacity=".85">' + usd(v) + '</text>';
-    });
-    if (d.recent) {
-      var rt = new Date(d.recent.t * 1000), dim2 = new Date(rt.getFullYear(), rt.getMonth() + 1, 0).getDate(), ba = -90 + (rt.getMonth() + (rt.getDate() - 1) / dim2) * 30, bo = pol(318, ba), rs = 5, bs = '', k;
-      function rn() { rs = (rs * 16807) % 2147483647; return rs / 2147483647; }
-      for (k = 0; k < 18; k++) { var an = (ba - 68 + k * 7.6) * Math.PI / 180, ln = 22 + rn() * 30, ux = Math.cos(an), uy = Math.sin(an); bs += '<line x1="' + f1(bo[0] + ux * 12) + '" y1="' + f1(bo[1] + uy * 12) + '" x2="' + f1(bo[0] + ux * (12 + ln)) + '" y2="' + f1(bo[1] + uy * (12 + ln)) + '" stroke="' + GOLD + '" stroke-width="2.2" stroke-linecap="round" opacity="' + (0.45 + rn() * 0.5).toFixed(2) + '"/>'; }
-      for (k = 0; k < 24; k++) { var an2 = rn() * 6.283, dd = 30 + rn() * 70; bs += '<circle cx="' + f1(bo[0] + Math.cos(an2) * dd) + '" cy="' + f1(bo[1] + Math.sin(an2) * dd) + '" r="' + (1.5 + rn() * 3).toFixed(1) + '" fill="' + [GOLD, IV, MINT, CY][k % 4] + '" opacity="' + (0.5 + rn() * 0.5).toFixed(2) + '"/>'; }
-      [34, 62].forEach(function (rr, ix) { bs += '<circle cx="' + f1(bo[0]) + '" cy="' + f1(bo[1]) + '" r="' + rr + '" fill="none" stroke="' + GOLD + '" stroke-opacity="' + (ix ? .2 : .5) + '">' + (REDUCED ? '' : '<animate attributeName="r" from="' + rr + '" to="' + (rr + 46) + '" dur="3s" begin="' + ix * 1.2 + 's" repeatCount="indefinite"/><animate attributeName="opacity" from=".8" to="0" dur="3s" begin="' + ix * 1.2 + 's" repeatCount="indefinite"/>') + '</circle>'; });
-      s += '<g pointer-events="none" filter="url(#gl2)">' + bs + '</g>';
-    }
-    var goal = Number(S.prefs.monthly_goal) || 0, frac = goal ? Math.min(1, d.monthlyRate / goal) : 0, r = 150;
-    s += '<circle cx="' + C + '" cy="' + C + '" r="' + r + '" fill="none" stroke="' + IV + '" stroke-opacity=".12" stroke-width="10"/>';
-    if (frac > 0.005) { var a = pol(r, -90), b = pol(r, -90 + 359.9 * frac); s += '<path d="M' + f1(a[0]) + ',' + f1(a[1]) + ' A' + r + ',' + r + ' 0 ' + (frac > .5 ? 1 : 0) + ' 1 ' + f1(b[0]) + ',' + f1(b[1]) + '" fill="none" stroke="' + MINT + '" stroke-width="10" stroke-linecap="round"/>'; }
-    var big = usd(d.recvYtd), sub = goal ? Math.round(frac * 100) + '% OF YOUR ' + usd(goal) + ' MONTHLY GOAL' : 'SET A MONTHLY GOAL BELOW';
-    s += '<text x="' + C + '" y="' + (C - 34) + '" text-anchor="middle" font-size="11" letter-spacing="3" fill="' + MUT + '" font-family="JetBrains Mono">' + (d.estimated ? 'ESTIMATED FOR ' : 'RECEIVED IN ') + d.yr + '</text><text x="' + C + '" y="' + (C + 22) + '" text-anchor="middle" font-size="' + (big.length > 8 ? 62 : 76) + '" fill="' + GOLD + '" font-family="Instrument Serif">' + big + '</text><text x="' + C + '" y="' + (C + 56) + '" text-anchor="middle" font-size="13" fill="' + MINT + '" font-family="JetBrains Mono">' + sub + '</text>';
-    return '<svg viewBox="0 0 900 900" width="100%" role="img" aria-label="Dividend income by month as a year dial. Solid gold wedges are months with income, dashed wedges are projected. The green arc is progress to your monthly income goal.">' + s + '</svg>';
-  }
+  function hydrateHtml() { }
   function smooth(pts) { var d = 'M' + f1(pts[0][0]) + ',' + f1(pts[0][1]); for (var i = 1; i < pts.length; i++) { var x0 = pts[i - 1][0], y0 = pts[i - 1][1], x1 = pts[i][0], y1 = pts[i][1], cx = (x0 + x1) / 2; d += ' C' + f1(cx) + ',' + f1(y0) + ' ' + f1(cx) + ',' + f1(y1) + ' ' + f1(x1) + ',' + f1(y1); } return d; }
 
   /* ---------- performance chart: zoom, pan, drag to highlight ---------- */
@@ -390,10 +267,10 @@
       var step = Math.max(1, Math.floor(n / ((W - M.l - M.r) / 2))), ly = '', ls = '';
       for (i = a; i <= b; i += step) { ly += (ly ? 'L' : 'M') + f1(X(i)) + ',' + f1(Yp(Y[i - a])); ls += (ls ? 'L' : 'M') + f1(X(i)) + ',' + f1(Yp(S[i - a])); }
       if ((b - a) % step) { ly += 'L' + f1(X(b)) + ',' + f1(Yp(Y[n])); ls += 'L' + f1(X(b)) + ',' + f1(Yp(S[n])); }
-      var tk = niceTicks(lo, hi, 5), o = '<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + CY + '" stop-opacity=".30"/><stop offset="1" stop-color="' + CY + '" stop-opacity="0"/></linearGradient></defs>';
+      var tk = niceTicks(lo, hi, 5), o = '<defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + CY + '" stop-opacity=".30"/><stop offset="1" stop-color="' + CY + '" stop-opacity="0"/></linearGradient><linearGradient id="pcs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' + VIO + '"/><stop offset=".5" stop-color="' + CY + '"/><stop offset="1" stop-color="' + IV + '"/></linearGradient><filter id="pcf" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>';
       tk.t.forEach(function (t) { var yy = Yp(t), z = Math.abs(t) < 1e-9; o += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + f1(yy) + '" y2="' + f1(yy) + '" stroke="' + IV + '" stroke-opacity="' + (z ? .45 : .09) + '"' + (z ? '' : ' stroke-dasharray="2 5"') + '/><text x="' + (M.l - 10) + '" y="' + f1(yy + 4) + '" text-anchor="end" font-size="12" fill="' + (z ? IV : MUT) + '" font-family="JetBrains Mono">' + (z ? '0%' : sp(t, tk.step < 1 ? 1 : 0)) + '</text>'; });
       var nt = W < 620 ? 4 : 6; for (var k = 0; k <= nt; k++) { var ii = a + Math.round(k * n / nt); o += '<text x="' + f1(X(ii)) + '" y="' + (H - 8) + '" text-anchor="' + (k === 0 ? 'start' : k === nt ? 'end' : 'middle') + '" font-size="12" fill="' + MUT + '" font-family="JetBrains Mono">' + fdate(ser.t[ii], n > 300) + '</text>'; }
-      o += '<path d="' + ly + ' L' + f1(X(b)) + ',' + f1(Yp(0)) + ' L' + f1(X(a)) + ',' + f1(Yp(0)) + ' Z" fill="url(#pcg)"/><path d="' + ls + '" fill="none" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="4 5"/><path d="' + ly + '" fill="none" stroke="' + IV + '" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>';
+      o += '<path d="' + ly + ' L' + f1(X(b)) + ',' + f1(Yp(0)) + ' L' + f1(X(a)) + ',' + f1(Yp(0)) + ' Z" fill="url(#pcg)"/><path d="' + ls + '" fill="none" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="4 5" opacity=".9"/><path d="' + ly + '" fill="none" stroke="' + CY + '" stroke-width="8" opacity=".6" filter="url(#pcf)"/><path class="gl-line" d="' + ly + '" fill="none" stroke="url(#pcs)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle class="gl-pulse" cx="' + f1(X(b)) + '" cy="' + f1(Yp(Y[n])) + '" r="12" fill="' + CY + '" opacity=".25"/><circle cx="' + f1(X(b)) + '" cy="' + f1(Yp(Y[n])) + '" r="5" fill="' + IV + '" stroke="' + CY + '" stroke-width="2"/>';
       if (st.sel) {
         var sa = Math.min(st.sel[0], st.sel[1]), sb = Math.max(st.sel[0], st.sel[1]), seg = '';
         for (i = sa; i <= sb; i += step) seg += (seg ? 'L' : 'M') + f1(X(i)) + ',' + f1(Yp(Y[i - a])); seg += 'L' + f1(X(sb)) + ',' + f1(Yp(Y[sb - a]));
@@ -401,7 +278,7 @@
       }
       // end-of-line tags
       var yE = Yp(Y[n]), sE = Yp(S[n]); if (Math.abs(yE - sE) < 17) { if (yE <= sE) { yE -= 9; sE += 9; } else { yE += 9; sE -= 9; } }
-      o += '<text x="' + (W - M.r + 8) + '" y="' + f1(yE + 4) + '" font-size="13" font-weight="700" fill="' + IV + '" font-family="Inter Tight">You ' + sp(Y[n]) + '</text><text x="' + (W - M.r + 8) + '" y="' + f1(sE + 4) + '" font-size="13" font-weight="700" fill="' + GOLD + '" font-family="Inter Tight">S&amp;P ' + sp(S[n]) + '</text>';
+      o += '<text x="' + (W - M.r + 8) + '" y="' + f1(yE + 4) + '" font-size="13" font-weight="700" fill="' + CY + '" font-family="Inter Tight">You ' + sp(Y[n]) + '</text><text x="' + (W - M.r + 8) + '" y="' + f1(sE + 4) + '" font-size="13" font-weight="700" fill="' + GOLD + '" font-family="Inter Tight">S&amp;P ' + sp(S[n]) + '</text>';
       if (st.hov != null) { var h = st.hov, hx = X(h); o += '<line x1="' + f1(hx) + '" x2="' + f1(hx) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="' + CY + '" stroke-opacity=".8"/><circle cx="' + f1(hx) + '" cy="' + f1(Yp(S[h - a])) + '" r="5" fill="' + GOLD + '"/><circle cx="' + f1(hx) + '" cy="' + f1(Yp(Y[h - a])) + '" r="6" fill="' + IV + '" stroke="' + CY + '" stroke-width="2"/>'; }
       var svg = $('pc-svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = o;
       // summary
@@ -516,164 +393,211 @@
     });
   }
   function setSync() { var el = document.getElementById('pf-sync'); if (!el) return; var b = S.broker || {}; el.innerHTML = '<span class="pf-dot"></span>' + (b.connected ? 'BROKER CONNECTED' : 'SIGNED IN'); }
-
-  /* ---------- new pieces: health score, heat map, income calendar ---------- */
-  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
-  function rgba(h, a) { var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
-  function health(m, d) {
-    var inv = m.pos.filter(function (p) { return p.type !== 'cash'; }), invT = inv.reduce(function (s, p) { return s + p.value; }, 0), parts = [], ins = [], st = m.stats;
-    var top1 = inv.length ? inv.slice().sort(function (a, b) { return b.value - a.value; })[0] : null;
-    if (inv.length && invT) {
-      var hh = 0, top = 0; inv.forEach(function (p) { var w = p.value / invT; hh += w * w; if (w > top) top = w; });
-      var eff = 1 / hh, dv = 0.6 * clamp(eff / 15 * 100, 0, 100) + 0.4 * clamp(100 - Math.max(0, top * 100 - 15) * 3, 0, 100);
-      parts.push({ n: 'Diversification', v: Math.round(dv), c: CY, why: inv.length + ' holdings, and your biggest is ' + Math.round(top * 100) + '% of your invested money.' });
-      var inc = 0.6 * clamp(m.fwdYield / 4 * 100, 0, 100) + 0.4 * (d.payers / Math.max(1, d.holdings)) * 100;
-      parts.push({ n: 'Income', v: Math.round(inc), c: GOLD, why: pct(m.fwdYield, 1) + ' yield, and ' + d.payers + ' of ' + d.holdings + ' holdings pay dividends.' });
-    }
-    if (st) { var ratio = st.volSpy ? st.vol / st.volSpy : 1, rk = clamp(100 - (ratio - 0.6) * 100, 0, 100) - Math.max(0, Math.abs(st.dd) - 10) * 1.5; parts.push({ n: 'Risk control', v: Math.round(clamp(rk, 0, 100)), c: VIO, why: 'Moves ' + Math.round(ratio * 100) + '% as much as the S&P 500. Worst drop ' + pct(st.dd, 1) + '.' }); }
-    var wy = null; if (m.ser) { var y = windowRet(m.ser, 'YTD'), q = windowRet(m.ser, '3M'); if (y.p != null && y.s != null) { wy = y.p - y.s; parts.push({ n: 'Momentum', v: Math.round(clamp(50 + wy * 2 + (q.p || 0) * 1.5, 0, 100)), c: MINT, why: sp(wy) + ' vs the S&P 500 this year, ' + sp(q.p || 0) + ' over 3 months.' }); } }
-    var score = parts.length ? Math.round(parts.reduce(function (s, x) { return s + x.v; }, 0) / parts.length) : null;
-    var lab = score == null ? '' : score >= 80 ? 'STRONG' : score >= 65 ? 'SOLID' : score >= 50 ? 'FAIR' : 'NEEDS ATTENTION';
-    // insights
-    var invS = inv.slice().sort(function (a, b) { return b.value - a.value; });
-    if (top1 && top1.w >= 20) ins.push({ sym: top1.symbol, t: top1.symbol + ' is ' + Math.round(top1.w) + '% of your portfolio', sub: 'Heads-up on concentration', c: CY });
-    else if (invS.length >= 4) { var t3 = invS.slice(0, 3).reduce(function (s, p) { return s + p.w; }, 0); ins.push({ sym: invS[0].symbol, t: 'Your top 3 holdings are ' + Math.round(t3) + '% of your portfolio', sub: 'How concentrated you are', c: CY }); }
-    var wk = d.upcoming.filter(function (u) { return u.t < Date.now() / 1000 + 7 * DAY; });
-    if (wk.length) ins.push({ sym: wk[0].s, t: wk.length + (wk.length > 1 ? ' dividends land' : ' dividend lands') + ' this week', sub: 'About ' + usd(wk.reduce(function (s, u) { return s + u.a; }, 0)) + ' expected', c: GOLD });
-    else if (d.upcoming[0]) { var u0 = d.upcoming[0], dd = new Date(u0.t * 1000); ins.push({ sym: u0.s, t: 'Next dividend: ' + u0.s + ' on ' + MONTHS[dd.getMonth()] + ' ' + dd.getDate(), sub: 'About ' + usd(u0.a, 2) + ' expected', c: GOLD }); }
-    if (wy != null) ins.push({ sym: null, t: wy >= 0 ? 'You’re beating the S&P 500 by ' + Math.abs(wy).toFixed(1) + '% this year' : 'You’re trailing the S&P 500 by ' + Math.abs(wy).toFixed(1) + '% this year', sub: 'Using today’s holdings', c: wy >= 0 ? MINT : VIO });
-    var mv = null; inv.forEach(function (p) { if (Math.abs(p.dayPct) > 0.5 && (!mv || Math.abs(p.dayPct) > Math.abs(mv.dayPct))) mv = p; });
-    var cashP = m.pos.filter(function (p) { return p.type === 'cash'; })[0];
-    if (mv) ins.push({ sym: mv.symbol, t: mv.symbol + ' is ' + (mv.dayPct >= 0 ? 'up ' : 'down ') + Math.abs(mv.dayPct).toFixed(1) + '% today', sub: 'Biggest mover', c: mv.dayPct >= 0 ? MINT : VIO });
-    else if (cashP && cashP.w >= 20) ins.push({ sym: 'CASH', t: 'Cash is ' + Math.round(cashP.w) + '% of your portfolio', sub: 'Money not invested', c: GOLD });
-    return { score: score, label: lab, parts: parts, ins: ins.slice(0, 4) };
-  }
-  function gaugeSvg(score) {
-    var cx = 230, cy = 215, r = 168, a0 = 135, a1 = 405, f = (score == null ? 0 : score) / 100;
-    function P(a) { var t = a * Math.PI / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; }
-    function A(x0, x1) { var p0 = P(x0), p1 = P(x1); return 'M' + f1(p0[0]) + ',' + f1(p0[1]) + ' A' + r + ',' + r + ' 0 ' + (x1 - x0 > 180 ? 1 : 0) + ' 1 ' + f1(p1[0]) + ',' + f1(p1[1]); }
-    var o = glowDefs() + '<defs><linearGradient id="hg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="' + CY + '"/><stop offset=".6" stop-color="' + MINT + '"/><stop offset="1" stop-color="' + GOLD + '"/></linearGradient></defs>';
-    o += '<path d="' + A(a0, a1) + '" stroke="' + IV + '" stroke-opacity=".12" stroke-width="22" fill="none" stroke-linecap="round"/>';
-    if (score != null) { o += '<path d="' + A(a0, a0 + (a1 - a0) * Math.max(0.01, f)) + '" stroke="url(#hg)" stroke-width="22" fill="none" stroke-linecap="round" filter="url(#gl)"/>'; var e = P(a0 + (a1 - a0) * Math.max(0.01, f)); o += '<circle cx="' + f1(e[0]) + '" cy="' + f1(e[1]) + '" r="9" fill="#fff" filter="url(#gl)"/>'; }
-    for (var i = 0; i <= 40; i++) { var a = a0 + (a1 - a0) * i / 40, t = a * Math.PI / 180, ln = i % 10 === 0 ? 14 : 7; o += '<line x1="' + f1(cx + (r - 26) * Math.cos(t)) + '" y1="' + f1(cy + (r - 26) * Math.sin(t)) + '" x2="' + f1(cx + (r - 26 - ln) * Math.cos(t)) + '" y2="' + f1(cy + (r - 26 - ln) * Math.sin(t)) + '" stroke="' + IV + '" stroke-opacity=".3"/>'; }
-    o += '<text x="' + cx + '" y="' + (cy - 70) + '" text-anchor="middle" font-size="12" letter-spacing="3" fill="' + MUT + '" font-family="JetBrains Mono">PORTFOLIO HEALTH</text><text x="' + cx + '" y="' + (cy + 40) + '" text-anchor="middle" font-size="128" fill="' + IV + '" font-family="Instrument Serif" font-style="italic">' + (score == null ? '—' : score) + '</text>';
-    return '<svg viewBox="0 0 460 400" width="100%" role="img" aria-label="Portfolio health score ' + (score == null ? 'unavailable' : score + ' out of 100') + '">' + o + '</svg>';
-  }
-  function healthHtml(m, d) {
-    var h = health(m, d); if (h.score == null) return '';
-    var lc = h.score >= 65 ? MINT : h.score >= 50 ? GOLD : VIO;
-    var bars = h.parts.map(function (p) { return '<div class="hb" title="' + esc(p.why) + '"><div class="hbh"><span>' + p.n + '</span><b style="color:' + p.c + '">' + p.v + '</b></div><div class="hbt"><div style="width:' + p.v + '%;background:' + p.c + ';box-shadow:0 0 14px ' + p.c + '"></div></div><div class="hbw">' + esc(p.why) + '</div></div>'; }).join('');
-    var chips = h.ins.map(function (i) { return '<div class="ins"' + (i.sym && i.sym !== 'CASH' ? ' data-sym="' + esc(i.sym) + '" tabindex="0" role="button"' : '') + '><span class="insl" style="--c:' + i.c + '">' + (i.sym ? lg(i.sym, 38) : '<span class="insd" style="background:' + i.c + ';box-shadow:0 0 18px ' + i.c + '"></span>') + '</span><div><b>' + esc(i.t) + '</b><div class="mono" style="color:' + i.c + ';font-size:11px;margin-top:6px">' + esc(i.sub) + '</div></div></div>'; }).join('');
-    return '<section class="pf-sec"><div class="top"><div class="h2">Portfolio health</div>' + mono('A quick score out of 100') + '</div><div class="pf-health"><div class="hg">' + gaugeSvg(h.score) + '<div class="hgl mono" style="color:' + lc + '">' + h.label + '</div></div><div class="hbs">' + bars + '</div><div class="inss">' + chips + '</div></div><div class="pf-note mono" style="margin-top:10px">How it’s scored: the average of diversification, income, risk control and momentum, all worked out from your current holdings’ past prices. It’s a guide, not advice.</div></section>';
-  }
-  function squarify(items, W, H) {
-    var total = items.reduce(function (s, i) { return s + i.v; }, 0), sc = W * H / total, out = [], x = 0, y = 0, w = W, h = H, row = [], rem = items.map(function (i) { return { a: i.v * sc, it: i }; });
-    function worst(r, side) { var s = r.reduce(function (a, b) { return a + b.a; }, 0), mx = Math.max.apply(null, r.map(function (q) { return q.a; })), mn = Math.min.apply(null, r.map(function (q) { return q.a; })); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); }
-    function layout(r) {
-      var s = r.reduce(function (a, b) { return a + b.a; }, 0);
-      if (w >= h) { var cw = s / h, yy = y; r.forEach(function (q) { var rh = q.a / cw; out.push({ it: q.it, x: x, y: yy, w: cw, h: rh }); yy += rh; }); x += cw; w -= cw; }
-      else { var rh2 = s / w, xx = x; r.forEach(function (q) { var cw2 = q.a / rh2; out.push({ it: q.it, x: xx, y: y, w: cw2, h: rh2 }); xx += cw2; }); y += rh2; h -= rh2; }
-    }
-    while (rem.length) { var side = Math.min(w, h), item = rem[0]; if (!row.length || worst(row.concat([item]), side) <= worst(row, side)) { row.push(item); rem.shift(); } else { layout(row); row = []; } }
-    if (row.length) layout(row); return out;
-  }
-  function drawHeat(m) {
-    var box = document.getElementById('pf-heat'); if (!box) return; var W = box.clientWidth || 1000, H = W < 700 ? 440 : 360; box.style.height = H + 'px';
-    var items = m.pos.filter(function (p) { return p.value > 0; }).map(function (p) { return { p: p, v: p.value }; }), o = '';
-    squarify(items, W, H).forEach(function (r) {
-      var p = r.it.p, w = r.w - 6, h = r.h - 6, col = p.type === 'cash' ? GOLD : p.dayPct >= 0 ? MINT : VIO, al = p.type === 'cash' ? .2 : clamp(.16 + Math.abs(p.dayPct) / 3 * .5, .16, .66), mn = Math.min(w, h), tiny = mn < 34, small = mn < 62, ls = clamp(mn * .38, 20, 46);
-      TIPS['h' + p.symbol] = tipHtml(p);
-      o += '<div class="ht" data-sym="' + esc(p.symbol) + '" data-tipid="h' + esc(p.symbol) + '" tabindex="0" role="button" aria-label="' + esc(p.symbol) + '" style="left:' + (r.x + 3).toFixed(1) + 'px;top:' + (r.y + 3).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px;background:linear-gradient(135deg,' + rgba(col, al) + ',' + rgba(col, .06) + ');border-color:' + rgba(col, .55) + '">' + (tiny ? lg(p.symbol, Math.max(16, mn - 8)) : lg(p.symbol, ls) + (small ? '' : '<div class="ht-s">' + esc(p.symbol) + '</div><div class="ht-c">' + (p.type === 'cash' ? usd(p.value) : pct(p.dayPct, 2, true)) + '</div>')) + '</div>';
-    });
-    box.innerHTML = o; hydrateHtml(box);
-  }
-  var heatBound = false, heatM = null;
-  function bindHeat(m) { heatM = m; drawHeat(m); if (!heatBound) { heatBound = true; var rz; window.addEventListener('resize', function () { cancelAnimationFrame(rz); rz = requestAnimationFrame(function () { if (heatM) drawHeat(heatM); }); }); } }
   function dkey(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
-  function calHtml(d) {
-    var today = new Date(); today.setHours(12, 0, 0, 0); var start = new Date(today); start.setDate(start.getDate() - 364); start.setDate(start.getDate() - start.getDay());
-    var amts = Object.keys(d.cal).map(function (k) { return d.cal[k].a; }).sort(function (a, b) { return a - b; });
-    function lvl(a) { var r = amts.length > 1 ? amts.indexOf(a) / (amts.length - 1) : 1; return r < .34 ? 1 : r < .67 ? 2 : r < .9 ? 3 : 4; }
-    var weeks = Math.ceil(((today - start) / 86400000 + 1) / 7), cells = '', labels = '', lastM = -1;
-    for (var wk = 0; wk < weeks; wk++) {
-      var wd = new Date(start); wd.setDate(start.getDate() + wk * 7); if (wd.getMonth() !== lastM && wd.getDate() <= 7) { lastM = wd.getMonth(); labels += '<span style="grid-column:' + (wk + 1) + '">' + MONTHS[wd.getMonth()] + '</span>'; }
-      for (var dy = 0; dy < 7; dy++) {
-        var cd = new Date(start); cd.setDate(start.getDate() + wk * 7 + dy); if (cd > today) { cells += '<i class="cd off"></i>'; continue; }
-        var k = dkey(cd), c = d.cal[k];
-        if (c) { var id = 'c' + k; TIPS[id] = '<b>' + cd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + '</b><div class="tr"><span>You were paid</span><b class="gd">' + usd(c.a, 2) + '</b></div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">' + c.s.slice(0, 5).map(function (x) { return lg(x, 26); }).join('') + '</div>'; cells += '<i class="cd l' + lvl(c.a) + '" data-tipid="' + id + '"></i>'; }
-        else cells += '<i class="cd"></i>';
-      }
-    }
-    return '<div class="cal"><div class="cal-m" style="grid-template-columns:repeat(' + weeks + ',1fr)">' + labels + '</div><div class="cal-g" style="grid-template-columns:repeat(' + weeks + ',1fr)">' + cells + '</div></div>';
+
+  /* ---------- options trades (for the Income and Options tabs) ---------- */
+  var SNAMES = { pcs: 'Put credit spread', ccs: 'Call credit spread', pds: 'Put debit spread', cds: 'Call debit spread', ic: 'Iron condor', ifly: 'Iron butterfly', condor: 'Condor', fly: 'Butterfly', bwb: 'Broken-wing butterfly', cal: 'Calendar', dcal: 'Double calendar', diag: 'Diagonal', ddiag: 'Double diagonal', long_call: 'Long call', long_put: 'Long put', short_call: 'Naked call', short_put: 'Naked put', sstrad: 'Short straddle', sstrang: 'Short strangle', lstrad: 'Long straddle', lstrang: 'Long strangle', ratio: 'Ratio spread', covered_call: 'Covered call', csp: 'Cash-secured put', other: 'Other' };
+  var OPT = null;
+  function loadOptions() {
+    if (OPT) return Promise.resolve(OPT);
+    var q = sb ? sb.from('trades').select('id,underlying,opened_at,closed_at,strategy,pnl,quantity,status').order('opened_at', { ascending: true }).limit(5000).then(function (r) { return (r && r.data) || []; }, function () { return []; }) : Promise.resolve([]);
+    return q.then(function (rows) {
+      var demo = false;
+      if (!rows.length && S.demo && window.QSDemo) { try { rows = window.QSDemo.build().trades || []; demo = true; } catch (e) { rows = []; } }
+      var list = rows.map(function (t) { return { sym: String(t.underlying || '').toUpperCase(), k: t.strategy || 'other', name: SNAMES[t.strategy] || 'Other', o: new Date(t.opened_at), c: t.closed_at ? new Date(t.closed_at) : null, pnl: Number(t.pnl || 0), qty: Number(t.quantity || 1) }; });
+      OPT = { demo: demo, list: list }; OPT.st = optStats(list); return OPT;
+    });
   }
-  function toastHtml(d, m) {
-    var r = d.recent; if (!r) return ''; var key = 'qs_toast_' + r.s + Math.round(r.t); try { if (localStorage.getItem(key)) return ''; } catch (e) { }
-    var rd0 = new Date(r.t * 1000), mk = rd0.getFullYear() + '-' + String(rd0.getMonth() + 1).padStart(2, '0'), mt = 0; Object.keys(d.cal).forEach(function (k) { if (k.slice(0, 7) === mk) mt += d.cal[k].a; });
-    var days = Math.floor((Date.now() / 1000 - r.t) / DAY), when = days <= 0 ? 'TODAY' : days === 1 ? 'YESTERDAY' : days + ' DAYS AGO', pos = m.pos.filter(function (p) { return p.symbol === r.s; })[0], nm = pos ? pos.name : r.s;
-    return '<div class="toast" id="pf-toast" data-key="' + esc(key) + '"><span class="coin">$</span><div class="tt"><div class="mono" style="color:' + GOLD + ';font-size:12px">PAYDAY · ' + when + '</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px;font-size:20px;font-weight:700">' + lg(r.s, 30) + '<span>' + esc(nm.slice(0, 26)) + ' paid you</span></div></div><div class="ta serif">' + usd(r.a, 2) + '</div><div class="tm">' + usd(mt, 0) + ' in ' + MONTHS[rd0.getMonth()].charAt(0) + MONTHS[rd0.getMonth()].slice(1).toLowerCase() + '</div><button class="tx" aria-label="Dismiss">×</button></div>';
+  function optStats(list) {
+    var yr = new Date().getFullYear(), closed = list.filter(function (t) { return t.c; }).sort(function (a, b) { return a.c - b.c; });
+    var ytd = closed.filter(function (t) { return t.c.getFullYear() === yr; }), month = new Array(12).fill(0), mN = new Array(12).fill(0);
+    ytd.forEach(function (t) { month[t.c.getMonth()] += t.pnl; mN[t.c.getMonth()]++; });
+    var sum = function (a) { return a.reduce(function (s, t) { return s + t.pnl; }, 0); };
+    var wins = ytd.filter(function (t) { return t.pnl > 0; }).length, by = {}, bySym = {};
+    ytd.forEach(function (t) { var b = by[t.name] = by[t.name] || { name: t.name, n: 0, w: 0, pnl: 0 }; b.n++; if (t.pnl > 0) b.w++; b.pnl += t.pnl; var s = bySym[t.sym] = bySym[t.sym] || { s: t.sym, v: 0, n: 0 }; s.v += t.pnl; s.n++; });
+    var base = ytd.length >= 5 ? ytd : closed, cum = [], run = 0; base.forEach(function (t) { run += t.pnl; cum.push({ t: t.c, v: run, tr: t }); });
+    var gross = ytd.filter(function (t) { return t.pnl > 0; }), lost = ytd.filter(function (t) { return t.pnl < 0; });
+    return { closed: closed, ytd: ytd, month: month, mN: mN, ytdPnl: sum(ytd), allPnl: sum(closed), wins: wins, winRate: ytd.length ? wins / ytd.length * 100 : null, open: list.filter(function (t) { return !t.c; }), by: Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.pnl - a.pnl; }), bySym: Object.keys(bySym).map(function (k) { return bySym[k]; }).sort(function (a, b) { return b.v - a.v; }), cum: cum, cumYtd: base === ytd, avgWin: gross.length ? sum(gross) / gross.length : null, avgLoss: lost.length ? sum(lost) / lost.length : null, yr: yr };
   }
 
-  /* ---------- pages ---------- */
-  function pagePortfolio() {
-    TIPS = {}; var m = compute(), d = dividends(m), st = m.stats, ser = m.ser;
-    var wr = ser ? windowRet(ser, 'YTD') : { p: null, s: null }, vs = wr.p != null && wr.s != null ? wr.p - wr.s : null;
-    var legend = [['Stocks', CY], ['Index ETFs', VIO], ['Dividend stocks', MINT], ['Cash', GOLD]].map(function (x) { return '<span style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:50%;background:' + x[1] + '"></span>' + x[0] + '</span>'; }).join('');
-    var sTot = ser ? ser.v.slice(-120) : null, sDay = ser ? ser.v.slice(-25) : null, sDiv = d.month.map(function (v, i) { return v || d.proj[i]; }), sVs = null, sDd = null;
-    if (ser) { var i0 = startIdx(ser, 'YTD'); sVs = []; for (var i = i0; i < ser.v.length; i++) sVs.push(ser.v[i] / ser.v[i0] - ser.spy[i] / ser.spy[i0]); var pk = 0; sDd = ser.v.slice(-252).map(function (v) { if (v > pk) pk = v; return v / pk; }); }
-    function rowsHtml(list) { return list.map(function (p) { return '<tr class="row" data-sym="' + esc(p.symbol) + '" tabindex="0"><td style="padding:12px 8px 12px 0"><div class="nm">' + lg(p.symbol, 38) + '<div><b>' + esc(p.symbol) + '</b><div style="font-size:13px;color:' + MUT + '">' + esc(p.name.slice(0, 34)) + '</div></div></div></td><td>' + pct(p.w, 1) + '</td><td>' + usd(p.value) + '</td><td class="' + cls(p.dayPct) + '">' + (p.type === 'cash' ? '—' : pct(p.dayPct, 2, true)) + '</td><td class="' + cls(p.ret) + '">' + pct(p.ret, 1, true) + '</td></tr>'; }).join(''); }
-    CUR = { m: m, d: d };
-    $root.innerHTML = banner() + '<div class="pf-grid"><div class="pf-dial"><i class="hud tl"></i><i class="hud tr"></i><i class="hud bl"></i><i class="hud br"></i>' + portfolioDial(m, d) + '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;font-size:13px;color:' + MUT + ';margin-top:6px">' + legend + '</div><div style="text-align:center;font-size:13px;color:' + MUT + ';margin-top:6px">Bigger planet = bigger position. Gold spikes = dividends. Blue needle = today. Outer ring = what you own.</div></div>' +
-      '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><div class="kn">Key numbers</div>' + mono('This year', GOLD) + '</div>' +
-      rd('TOTAL RETURN', pct(m.retPct, 1, true), m.cost ? usd(m.gain) + ' on your cost basis' : 'Add your average cost to see this', cls(m.retPct), sTot) +
-      rd('TODAY', pct(m.dayPct, 2, true), usd(m.day) + ' since yesterday’s close', cls(m.day), sDay) +
-      rd('DIVIDENDS', usd(d.recvYtd), d.estimated ? 'Estimated this year' : 'Received this year', 'gd', sDiv) +
-      rd('VS S&amp;P 500', vs == null ? '—' : pct(vs, 1, true), 'This year, using today’s holdings', cls(vs), sVs) +
-      rd('VOLATILITY', st ? pct(st.vol, 1) : '—', st ? 'S&amp;P 500 is ' + pct(st.volSpy, 1) : 'Needs price history') +
-      rd('MAX DRAWDOWN', st ? pct(st.dd, 1) : '—', 'Worst fall from a peak, last year', 'dn', sDd) +
-      rd('BETA · SHARPE', st ? (st.beta != null ? st.beta.toFixed(2) : '—') + ' · ' + (st.sharpe != null ? st.sharpe.toFixed(2) : '—') : '—', 'Market sensitivity and return per unit of risk') +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">' + (S.broker && S.broker.connected ? '<button class="btn" data-act="sync">Sync now</button>' : '<a class="btn" href="import.html">Connect broker</a>') + '<button class="btn" data-act="add">Add holdings</button><a class="btn pri" href="compare.html">Compare with the greats</a></div>' + notes(m) + '</div></div>' +
-      healthHtml(m, d) +
-      (ser ? '<section class="pf-sec"><div class="top"><div class="h2">Performance vs the S&amp;P 500</div>' + mono('What today’s holdings would have done') + '</div><div id="pf-perf" style="border-top:1px solid ' + HAIR + ';padding-top:16px"></div></section>' : '') +
-      '<section class="pf-sec"><div class="top"><div class="h2">Today’s heat map</div>' + mono('Size = how much you own · Color = today’s move') + '</div><div id="pf-heat" class="heat"></div></section>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">All holdings</div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:16px;min-width:520px"><thead><tr style="text-align:left;border-bottom:1px solid ' + HAIR + '">' + [['NAME', 'symbol'], ['WEIGHT', 'w'], ['VALUE', 'value'], ['TODAY', 'dayPct'], ['RETURN', 'ret']].map(function (h) { return '<th data-sort="' + h[1] + '" tabindex="0" role="button" style="cursor:pointer;padding:8px 8px 10px 0;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:' + MUT + ';font-weight:400">' + h[0] + ' <span class="ar"></span></th>'; }).join('') + '</tr></thead><tbody id="pf-tbody">' + rowsHtml(m.pos) + '</tbody></table></div></section>' + foot() + dlg();
-    wire(); setSync();
-    var sortKey = 'value', sortDir = -1, thead = document.querySelector('thead');
-    if (thead) thead.addEventListener('click', function (e) {
-      var th = e.target.closest('[data-sort]'); if (!th) return; var k = th.getAttribute('data-sort'); sortDir = sortKey === k ? -sortDir : (k === 'symbol' ? 1 : -1); sortKey = k;
-      var list = m.pos.slice().sort(function (a, b) { var x = a[k], y = b[k]; if (k === 'symbol') return sortDir * String(x).localeCompare(String(y)); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return sortDir * (x - y); });
-      document.getElementById('pf-tbody').innerHTML = rowsHtml(list); hydrateHtml(document.getElementById('pf-tbody'));
-      [].forEach.call(thead.querySelectorAll('.ar'), function (a) { a.textContent = ''; }); th.querySelector('.ar').textContent = sortDir < 0 ? '↓' : '↑';
+  /* ---------- shared bits for the new tabs ---------- */
+  var MNAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function kp(l, v, d, c) { return '<div class="kp ' + (c || '') + '"><span class="mono">' + l + '</span><b>' + v + '</b><i>' + d + '</i></div>'; }
+  function sec(title, sub, body, id) { return '<section class="pf-sec"' + (id ? ' id="' + id + '"' : '') + '><div class="top"><div class="h2">' + title + '</div>' + (sub ? mono(sub) : '') + '</div>' + body + '</section>'; }
+  function sgn(n, d) { return (n > 0 ? '+' : n < 0 ? '−' : '') + usd(Math.abs(n), d); }
+
+  /* ---------- payday runway: this month's dividends on one glowing line ---------- */
+  function runwayData(d) {
+    var now = new Date(), y = now.getFullYear(), mo = now.getMonth(), by = {};
+    d.events.forEach(function (e) {
+      var dt = new Date(e.t * 1000); if (dt.getFullYear() !== y || dt.getMonth() !== mo) return;
+      var k = e.s + '|' + dt.getDate() + '|' + (e.past ? 1 : 0), x = by[k] = by[k] || { s: e.s, day: dt.getDate(), a: 0, past: e.past }; x.a += e.a;
     });
-    perfMount(m); bindHeat(m); hydrateLogos($root);
+    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.day - b.day || b.a - a.a; });
+    var landed = 0, coming = 0; list.forEach(function (e) { if (e.past) landed += e.a; else coming += e.a; });
+    return { list: list, landed: landed, coming: coming, y: y, mo: mo, dim: new Date(y, mo + 1, 0).getDate(), today: now.getDate() };
   }
-  function pageDividends() {
-    var m = compute(), d = dividends(m), goal = Number(S.prefs.monthly_goal) || 0; CUR = { m: m, d: d }; TIPS = {};
-    function tog(k, t, s) { return '<label class="tog"><span><b>' + t + '</b><span>' + s + '</span></span><input type="checkbox" data-k="' + k + '"' + (S.prefs[k] ? ' checked' : '') + '></label>'; }
-    var tape = d.upcoming.length ? d.upcoming.map(function (u) { var dt = new Date(u.t * 1000); return '<div><div style="display:flex;align-items:center;justify-content:space-between">' + mono(MONTHS[dt.getMonth()] + ' ' + String(dt.getDate()).padStart(2, '0'), GOLD) + lg(u.s, 34) + '</div><div class="serif" style="font-size:46px;margin-top:8px;line-height:1">' + usd(u.a, 2) + '</div><div style="font-size:16px;font-weight:700;margin-top:8px">' + esc(u.s) + '</div><div style="font-size:14px;color:' + MUT + '">Estimated' + (u.raised ? ', raised last time' : '') + '</div></div>'; }).join('') : '<div style="border:0;color:' + MUT + '">No payments are expected in the next 30 days, based on each holding’s history.</div>';
-    var mx = d.bySym.length ? d.bySym[0].v : 1;
-    var inc = d.bySym.slice(0, 10).map(function (x) { var c = COL[x.cls] || CY; return '<div class="inc" data-sym="' + esc(x.s) + '" tabindex="0" role="button"><span class="incl">' + lg(x.s, 34) + '<b>' + esc(x.s) + '</b></span><div style="flex:1;height:3px;background:' + HAIR + '"><div style="width:' + (x.v / mx * 100).toFixed(0) + '%;height:3px;background:' + c + ';box-shadow:0 0 12px ' + c + '"></div></div><span class="serif" style="font-size:26px">' + usd(x.v) + '</span></div>'; }).join('') || '<div style="color:' + MUT + ';padding:12px 0;border-top:1px solid ' + HAIR + '">None of your holdings paid a dividend in the last year.</div>';
-    var nxt = d.upcoming[0], nd = nxt ? new Date(nxt.t * 1000) : null, sMo = d.month.map(function (v, i) { return v || d.proj[i]; });
-    var stats = '<div class="cstats"><div class="cst"><span class="mono">INCOME STREAK</span><b style="color:' + MINT + '">' + (d.streak >= 12 ? '12+' : d.streak) + ' month' + (d.streak === 1 ? '' : 's') + '</b></div><div class="cst"><span class="mono">NEXT PAYOUT</span><b style="color:' + GOLD + ';display:flex;align-items:center;gap:10px">' + (nxt ? lg(nxt.s, 28) + esc(nxt.s) + ' · ' + MONTHS[nd.getMonth()] + ' ' + nd.getDate() : '—') + '</b></div><div class="cst"><span class="mono">PAYING HOLDINGS</span><b style="color:' + CY + '">' + d.payers + ' of ' + d.holdings + '</b></div></div>';
-    $root.innerHTML = banner() + toastHtml(d, m) + '<div class="pf-grid"><div class="pf-dial"><i class="hud tl"></i><i class="hud tr"></i><i class="hud bl"></i><i class="hud br"></i>' + dividendDial(m, d) + '<div style="text-align:center;font-size:13px;color:' + MUT + ';margin-top:6px">Solid wedges = income this year. Dashed = projected from each holding’s last payments.</div></div>' +
-      '<div class="pf-side"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><div class="kn">Key numbers</div>' + mono('Next 12 months ' + usd(m.income), GOLD) + '</div>' +
-      rd('FORWARD YIELD', pct(m.fwdYield, 2), 'On what you hold today') + rd('YIELD ON COST', m.yoc == null ? '—' : pct(m.yoc, 2), 'What your original money earns', 'gd') +
-      rd('MONTHLY RATE', usd(m.income / 12), 'Projected, averaged over a year', 'up', sMo) + rd('PAYERS', d.payers + ' of ' + d.holdings, 'Holdings that paid a dividend last year') +
-      rd('RAISES', String(d.raised.length), d.raised.length ? 'Raised their last payout: ' + esc(d.raised.slice(0, 4).map(function (p) { return p.symbol; }).join(', ')) : 'No holding raised its last payout', d.raised.length ? 'up' : '') +
-      '<div style="margin-top:26px">' + mono('MONTHLY INCOME GOAL') + '<div style="display:flex;gap:10px;align-items:center;margin-top:10px"><input id="pf-goal" inputmode="decimal" value="' + (goal || '') + '" placeholder="800" aria-label="Monthly income goal in dollars" style="width:130px;font:inherit;font-size:18px;padding:10px 14px;border-radius:12px;border:1px solid ' + HAIR + ';background:rgba(255,255,255,.04);color:' + IV + '"><button class="btn" id="pf-goalb">Save goal</button><span class="pf-msg" id="pf-goalm" style="margin:0"></span></div></div>' +
-      '<div style="margin-top:26px">' + mono('ALERTS BY EMAIL' + (S.email ? ' TO ' + esc(S.email).toUpperCase() : '')) + '<div style="height:6px"></div>' + tog('on_payout', 'Payout received', 'The day money lands') + tog('on_raise', 'Dividend raised', 'When a holding increases its payout') + tog('on_cut', 'Dividend cut', 'Before you notice it in your balance') + tog('on_exdiv', 'Payment coming up', 'About 3 days before, estimated from the usual schedule') + '<div class="pf-msg" id="pf-almsg"></div></div>' + notes(m) + '</div></div>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">Income calendar</div>' + mono('Every day you got paid, last 12 months') + '</div>' + calHtml(d) + stats + '</section>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">Landing in the next 30 days</div></div><div class="tape">' + tape + '</div></section>' +
-      '<section class="pf-sec"><div class="top"><div class="h2">Income by holding</div>' + mono('Projected over the next year') + '</div>' + inc + '</section>' + foot() + dlg();
-    wire(); setSync(); hydrateLogos($root);
-    var tx = document.querySelector('#pf-toast .tx'); if (tx) tx.addEventListener('click', function () { var t = document.getElementById('pf-toast'); try { localStorage.setItem(t.getAttribute('data-key'), '1'); } catch (e) { } t.remove(); });
+  function runwayHtml(m, d) {
+    var R = runwayData(d), dim = R.dim, lanes = [], LH = 66, o = '';
+    function X(day) { return ((day - 0.5) / dim * 100); }
+    R.list.forEach(function (e) {
+      var x = X(e.day), ln = 0; while (lanes[ln] != null && x - lanes[ln] < 12.5) ln++; lanes[ln] = x; e.ln = ln; e.x = x;
+      var tid = 'rw' + e.s + e.day, dt = MONTHS[R.mo] + ' ' + e.day; TIPS[tid] = '<div style="display:flex;align-items:center;gap:10px">' + lg(e.s, 28) + '<div><b>' + esc(e.s) + '</b> dividend</div></div><div class="tr"><span>' + (e.past ? 'Landed' : 'Expected') + '</span><b>' + dt + '</b></div><div class="tr"><span>Amount</span><b class="gd">' + usd(e.a, 2) + '</b></div>' + (e.past ? '' : '<div class="hint">Estimated from last year’s payment</div>');
+      o += '<i class="rw-stem' + (e.past ? ' past' : '') + '" style="left:' + x.toFixed(2) + '%;height:' + (30 + ln * LH) + 'px"></i><button class="rw-n' + (e.past ? ' past' : '') + '" data-sym="' + esc(e.s) + '" data-tipid="' + esc(tid) + '" style="left:' + x.toFixed(2) + '%;bottom:' + (68 + ln * LH) + 'px" aria-label="' + esc(e.s + ', ' + (e.past ? 'landed ' : 'expected ') + dt + ', ' + usd(e.a, 2)) + '">' + lg(e.s, 30) + '<span><b>' + usd(e.a, e.a < 100 ? 2 : 0) + '</b><small>' + esc(e.s) + ' · ' + e.day + '</small></span></button>';
+    });
+    var nl = Math.max(1, lanes.length), H = 110 + nl * LH, ticks = '', tx = X(R.today);
+    for (var i = 1; i <= dim; i++) { var maj = i === 1 || i === dim || i % 5 === 0; ticks += '<i class="rw-t' + (maj ? ' maj' : '') + (i <= R.today ? ' done' : '') + '" style="left:' + X(i).toFixed(2) + '%"></i>' + (maj ? '<span class="rw-d" style="left:' + X(i).toFixed(2) + '%">' + i + '</span>' : ''); }
+    var track = '<div class="rw-track"><div class="rw-fill" style="width:' + tx.toFixed(2) + '%"></div></div>' + ticks + '<div class="rw-now" style="left:' + tx.toFixed(2) + '%"><span>TODAY</span></div>';
+    var empty = R.list.length ? '' : '<div class="rw-empty">No dividends are expected in ' + MNAME[R.mo] + ', based on each holding’s payment history.</div>';
+    var head = '<div class="rw-head">' + kp('LANDED', usd(R.landed, 2), 'Paid so far in ' + MNAME[R.mo], 'gd') + kp('ON THE WAY', usd(R.coming, 2), 'Expected by ' + MONTHS[R.mo] + ' ' + dim, '') + kp('PAYDAYS', String(R.list.length), R.list.length ? 'From ' + uniq(R.list.map(function (e) { return e.s; })).length + ' holding' + (uniq(R.list.map(function (e) { return e.s; })).length === 1 ? '' : 's') : 'None this month', 'up') + '</div>';
+    return head + '<div class="rw-scroll"><div class="rw" style="height:' + H + 'px">' + o + track + '</div></div>' + empty + '<div class="pf-cap">Gold = landed. Outlined = expected, estimated from the same payment last year. Click a payday for the holding.</div>';
+  }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+
+  /* ---------- holding rings ---------- */
+  function ringHtml(p, i) {
+    var col = COL[p.cls] || CY, r = 40, c = 2 * Math.PI * r, f = Math.max(0.012, Math.min(1, p.w / 100)), id = 'hr' + i;
+    TIPS[id] = tipHtml(p);
+    return '<div class="hr" data-sym="' + esc(p.symbol) + '" data-tipid="' + id + '" tabindex="0" role="button" style="--c:' + col + ';--i:' + i + '" aria-label="' + esc(p.symbol + ', ' + pct(p.w, 1) + ' of portfolio, ' + usd(p.value)) + '">' +
+      '<div class="hr-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + r + '" class="hr-bg"/><circle cx="50" cy="50" r="' + r + '" class="hr-arc" stroke-dasharray="' + (f * c).toFixed(2) + ' ' + c.toFixed(2) + '" style="--len:' + (f * c).toFixed(2) + ';--c0:' + c.toFixed(2) + '"/></svg>' + lg(p.symbol, 46) + '<em>' + pct(p.w, p.w < 10 ? 1 : 0) + '</em></div>' +
+      '<div class="hr-t"><b>' + esc(p.symbol) + '</b><span>' + esc((p.name || '').slice(0, 24)) + '</span></div><div class="hr-v serif">' + usd(p.value) + '</div>' +
+      '<div class="hr-m">' + (p.type === 'cash' ? '<span>Cash</span>' : '<span class="' + cls(p.dayPct) + '">' + pct(p.dayPct, 2, true) + ' today</span><span class="' + cls(p.ret) + '">' + (p.ret == null ? 'No cost' : pct(p.ret, 1, true)) + '</span>') + '</div></div>';
+  }
+  function ringsHtml(list) { return list.map(ringHtml).join(''); }
+
+  /* ---------- glowing line chart (options P&L) ---------- */
+  function lineMount(id, pts, opt) {
+    var host = document.getElementById(id); if (!host || pts.length < 2) return;
+    function draw() {
+      var W = Math.max(320, host.clientWidth || 900), H = W < 620 ? 240 : 300, M = { l: W < 620 ? 52 : 64, r: 18, t: 16, b: 30 }, lo = 0, hi = 0;
+      pts.forEach(function (p) { if (p.v < lo) lo = p.v; if (p.v > hi) hi = p.v; }); var pad = (hi - lo) * 0.1 || 10; lo -= pad; hi += pad;
+      var t0 = pts[0].t.getTime(), t1 = pts[pts.length - 1].t.getTime() || t0 + 1;
+      function X(t) { return M.l + (t.getTime() - t0) / ((t1 - t0) || 1) * (W - M.l - M.r); } function Y(v) { return M.t + (H - M.t - M.b) * (1 - (v - lo) / (hi - lo)); }
+      var xy = pts.map(function (p) { return [X(p.t), Y(p.v)]; }), path = smooth(xy), tk = niceTicks(lo, hi, 4), o = '<defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + CY + '" stop-opacity=".28"/><stop offset="1" stop-color="' + CY + '" stop-opacity="0"/></linearGradient><linearGradient id="' + id + 's" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' + VIO + '"/><stop offset=".55" stop-color="' + CY + '"/><stop offset="1" stop-color="' + IV + '"/></linearGradient><filter id="' + id + 'f" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>';
+      tk.t.forEach(function (t) { var yy = Y(t), z = Math.abs(t) < 1e-9; o += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + f1(yy) + '" y2="' + f1(yy) + '" stroke="' + IV + '" stroke-opacity="' + (z ? .4 : .08) + '"' + (z ? '' : ' stroke-dasharray="2 5"') + '/><text x="' + (M.l - 10) + '" y="' + f1(yy + 4) + '" text-anchor="end" font-size="12" fill="' + MUT + '" font-family="JetBrains Mono">' + sgn(t) + '</text>'; });
+      for (var k = 0; k <= 4; k++) { var tt = new Date(t0 + (t1 - t0) * k / 4); o += '<text x="' + f1(X(tt)) + '" y="' + (H - 8) + '" text-anchor="' + (k === 0 ? 'start' : k === 4 ? 'end' : 'middle') + '" font-size="12" fill="' + MUT + '" font-family="JetBrains Mono">' + fdate(tt.getTime() / 1000) + '</text>'; }
+      var last = xy[xy.length - 1];
+      o += '<path d="' + path + ' L' + f1(last[0]) + ',' + f1(Y(Math.max(lo, 0))) + ' L' + f1(xy[0][0]) + ',' + f1(Y(Math.max(lo, 0))) + ' Z" fill="url(#' + id + 'g)"/><path d="' + path + '" fill="none" stroke="' + CY + '" stroke-width="7" opacity=".55" filter="url(#' + id + 'f)"/><path class="gl-line" d="' + path + '" fill="none" stroke="url(#' + id + 's)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<circle cx="' + f1(last[0]) + '" cy="' + f1(last[1]) + '" r="12" fill="' + CY + '" opacity=".25" class="gl-pulse"/><circle cx="' + f1(last[0]) + '" cy="' + f1(last[1]) + '" r="5" fill="' + IV + '" stroke="' + CY + '" stroke-width="2"/><g id="' + id + 'h"></g>';
+      host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="' + esc(opt.label) + '">' + o + '</svg>';
+      var svg = host.querySelector('svg');
+      svg.addEventListener('pointermove', function (e) {
+        var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, bi = 0, bd = 1e9; xy.forEach(function (p, i) { var dd = Math.abs(p[0] - x); if (dd < bd) { bd = dd; bi = i; } });
+        var p = xy[bi], pt = pts[bi]; document.getElementById(id + 'h').innerHTML = '<line x1="' + f1(p[0]) + '" x2="' + f1(p[0]) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" stroke="' + CY + '" stroke-opacity=".7"/><circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="6" fill="' + IV + '" stroke="' + CY + '" stroke-width="2"/>';
+        showTip(opt.tip(pt), e.clientX, e.clientY);
+      });
+      svg.addEventListener('pointerleave', function () { var h = document.getElementById(id + 'h'); if (h) h.innerHTML = ''; hideTip(); });
+    }
+    draw(); var rz; window.addEventListener('resize', function () { cancelAnimationFrame(rz); rz = requestAnimationFrame(function () { if (document.getElementById(id)) draw(); }); });
+  }
+
+  /* ---------- monthly bars (income and options) ---------- */
+  function barsSvg(rows, o2) {
+    // rows: [{a: gold part, b: cyan part (>=0), n: negative part (<=0), p: projected gold (dashed), tip}]
+    var W = 900, H = 300, M = { l: 56, r: 12, t: 18, b: 30 }, hi = o2.goal || 0, lo = 0;
+    rows.forEach(function (r) { var top = (r.a || 0) + Math.max(0, r.b || 0) + (r.p || 0); if (top > hi) hi = top; var neg = Math.min(0, r.n || 0); if (neg < lo) lo = neg; });
+    hi = hi * 1.12 || 10; if (lo < 0) lo *= 1.15;
+    function Y(v) { return M.t + (H - M.t - M.b) * (1 - (v - lo) / (hi - lo)); }
+    var bw = (W - M.l - M.r) / rows.length, o = '', tk = niceTicks(lo, hi, 4), cur = new Date().getMonth();
+    tk.t.forEach(function (t) { var yy = Y(t), z = Math.abs(t) < 1e-9; o += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + f1(yy) + '" y2="' + f1(yy) + '" stroke="' + IV + '" stroke-opacity="' + (z ? .35 : .07) + '"/><text x="' + (M.l - 10) + '" y="' + f1(yy + 4) + '" text-anchor="end" font-size="12" fill="' + MUT + '" font-family="JetBrains Mono">' + (t < 0 ? '−' : '') + usd(Math.abs(t)) + '</text>'; });
+    rows.forEach(function (r, i) {
+      var x = M.l + i * bw + bw * 0.2, w = bw * 0.6, y0 = Y(0), ya = Y(r.a || 0), yb = Y((r.a || 0) + Math.max(0, r.b || 0)), yp = Y((r.a || 0) + Math.max(0, r.b || 0) + (r.p || 0)), id = o2.id + i; TIPS[id] = r.tip;
+      o += '<g class="bar" data-tipid="' + id + '"><rect x="' + f1(M.l + i * bw) + '" y="' + M.t + '" width="' + f1(bw) + '" height="' + (H - M.t - M.b) + '" fill="transparent"/>';
+      if (r.p) o += '<rect x="' + f1(x) + '" y="' + f1(yp) + '" width="' + f1(w) + '" height="' + f1(Math.max(0, yb - yp)) + '" rx="4" fill="' + GOLD + '" fill-opacity=".08" stroke="' + GOLD + '" stroke-opacity=".7" stroke-dasharray="3 4"/>';
+      if (r.b > 0) o += '<rect x="' + f1(x) + '" y="' + f1(yb) + '" width="' + f1(w) + '" height="' + f1(Math.max(0, ya - yb)) + '" rx="4" fill="' + (o2.bcol || CY) + '" filter="url(#' + o2.id + 'gl)"/>';
+      if (r.a > 0) o += '<rect x="' + f1(x) + '" y="' + f1(ya) + '" width="' + f1(w) + '" height="' + f1(Math.max(0, y0 - ya)) + '" rx="4" fill="' + GOLD + '" filter="url(#' + o2.id + 'gl)"/>';
+      if (r.n < 0) o += '<rect x="' + f1(x) + '" y="' + f1(y0) + '" width="' + f1(w) + '" height="' + f1(Math.max(0, Y(r.n) - y0)) + '" rx="4" fill="' + VIO + '" fill-opacity=".85"/>';
+      o += '<text x="' + f1(M.l + i * bw + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="' + (i === cur ? IV : MUT) + '" font-family="JetBrains Mono"' + (i === cur ? ' font-weight="700"' : '') + '>' + MONTHS[i] + '</text></g>';
+    });
+    if (o2.goal) { var gy = Y(o2.goal); o += '<line x1="' + M.l + '" x2="' + (W - M.r) + '" y1="' + f1(gy) + '" y2="' + f1(gy) + '" stroke="' + MINT + '" stroke-width="1.5" stroke-dasharray="6 6" opacity=".85"/><text x="' + (W - M.r) + '" y="' + f1(gy - 8) + '" text-anchor="end" font-size="12" fill="' + MINT + '" font-family="JetBrains Mono">GOAL ' + usd(o2.goal) + '/MO</text>'; }
+    return '<div class="bars"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + esc(o2.label) + '"><defs><filter id="' + o2.id + 'gl" x="-40%" y="-20%" width="180%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' + o + '</svg></div>';
+  }
+
+  /* ---------- page: Portfolio ---------- */
+  function pagePortfolio() {
+    TIPS = {}; var m = compute(), d = dividends(m), ser = m.ser; CUR = { m: m, d: d };
+    var wr = ser ? windowRet(ser, 'YTD') : { p: null, s: null }, vs = wr.p != null && wr.s != null ? wr.p - wr.s : null;
+    var hero = '<div class="hero"><div><div class="mono">Total value' + (S.demo ? ' · sample' : '') + '</div><div class="hero-v serif">' + usd(m.total) + '</div><div class="hero-c"><span class="pill ' + cls(m.day) + '">' + sgn(m.day) + ' (' + pct(m.dayPct, 2, true) + ') today</span>' + (m.retPct != null ? '<span class="pill ' + cls(m.retPct) + '">' + pct(m.retPct, 1, true) + ' all time</span>' : '') + '</div></div>' +
+      '<div class="hero-b">' + (S.broker && S.broker.connected ? '<button class="btn" data-act="sync">Sync now</button>' : '<a class="btn" href="import.html">Connect broker</a>') + '<button class="btn" data-act="add">Add holdings</button><a class="btn pri" href="compare.html">Compare with the greats</a></div></div>' +
+      '<div class="kps">' + kp('TOTAL RETURN', pct(m.retPct, 1, true), m.cost ? sgn(m.gain) + ' on your cost' : 'Add your average cost', cls(m.retPct)) + kp('VS S&amp;P 500', vs == null ? '—' : pct(vs, 1, true), 'This year, today’s holdings', cls(vs)) + kp('YEARLY DIVIDENDS', usd(m.income), pct(m.fwdYield, 2) + ' forward yield', 'gd') + kp('HOLDINGS', String(m.pos.filter(function (p) { return p.type !== 'cash'; }).length), d.payers + ' pay dividends', '') + '</div>';
+    var srt = '<div class="pc-seg" id="hr-sort" role="group" aria-label="Sort holdings">' + [['value', 'Value'], ['dayPct', 'Today'], ['ret', 'Return'], ['symbol', 'A–Z']].map(function (x, i) { return '<button data-k="' + x[0] + '"' + (i ? '' : ' class="on"') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+    $root.innerHTML = banner() + hero + notes(m) +
+      (ser ? sec('Performance vs the S&amp;P 500', 'What today’s holdings would have done', '<div id="pf-perf" class="glass"></div>') : '') +
+      sec(MNAME[new Date().getMonth()] + ' payday runway', 'Every dividend landing this month', '<div class="glass">' + runwayHtml(m, d) + '</div>') +
+      '<section class="pf-sec"><div class="top"><div class="h2">Holding rings</div>' + srt + '</div><div class="pf-cap" style="margin:-2px 0 14px">Each ring fills to that holding’s share of your portfolio. Click one for the full picture.</div><div class="hrs" id="hrs">' + ringsHtml(m.pos) + '</div></section>' + foot() + dlg();
+    wire(); setSync(); perfMount(m);
+    document.getElementById('hr-sort').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-k]'); if (!b) return; var k = b.getAttribute('data-k');
+      [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+      var list = m.pos.slice().sort(function (a, c) { if (k === 'symbol') return a.symbol.localeCompare(c.symbol); var x = a[k], y = c[k]; if (a.type === 'cash' && k !== 'value') return 1; if (c.type === 'cash' && k !== 'value') return -1; if (x == null) return 1; if (y == null) return -1; return y - x; });
+      var box = document.getElementById('hrs'); box.classList.add('resort'); box.innerHTML = ringsHtml(list); requestAnimationFrame(function () { box.classList.remove('resort'); });
+    });
+  }
+
+  /* ---------- page: Income (dividends + option premium) ---------- */
+  function pageIncome() {
+    TIPS = {}; var m = compute(), d = dividends(m), o = OPT && OPT.st, goal = Number(S.prefs.monthly_goal) || 0, now = new Date(), cm = now.getMonth(); CUR = { m: m, d: d };
+    var om = o ? o.month : new Array(12).fill(0), hasOpt = !!(o && o.closed.length);
+    var divYtd = d.recvYtd, optYtd = o ? o.ytdPnl : 0, monthsSoFar = cm + 1;
+    var landedNow = d.month[cm], comingNow = d.proj[cm], optNow = om[cm], netNow = landedNow + optNow;
+    var gScale = Math.max(goal, landedNow + Math.max(0, optNow) + comingNow, 1);
+    function seg(v, c, extra) { return v > 0 ? '<div class="gb-s ' + c + '" style="width:' + (v / gScale * 100).toFixed(2) + '%"' + (extra || '') + '></div>' : ''; }
+    var pctGoal = goal ? Math.max(0, netNow) / goal * 100 : null;
+    var goalCard = '<div class="goal glass"><div class="goal-top"><div><div class="mono">' + MNAME[cm] + ' income goal</div><div class="goal-v serif">' + sgn(netNow, 0).replace('+', '') + (goal ? '<small> of ' + usd(goal) + '</small>' : '') + '</div></div>' +
+      '<div class="goal-p">' + (goal ? '<b class="' + (pctGoal >= 100 ? 'up' : 'gd') + '">' + Math.round(pctGoal) + '%</b><span>' + (pctGoal >= 100 ? 'Goal reached this month' : usd(Math.max(0, goal - netNow)) + ' to go' + (comingNow ? ', ' + usd(comingNow) + ' more dividends expected' : '')) + '</span>' : '<span>Set a monthly goal below to track it here.</span>') + '</div></div>' +
+      '<div class="gb" role="img" aria-label="' + esc('This month: ' + usd(landedNow, 2) + ' dividends, ' + sgn(optNow, 2) + ' options' + (goal ? ', goal ' + usd(goal) : '')) + '"><div class="gb-in">' + seg(landedNow, 'div') + seg(Math.max(0, optNow), 'opt') + seg(comingNow, 'exp') + '</div>' + (goal ? '<i class="gb-goal" style="left:' + Math.min(100, goal / gScale * 100).toFixed(2) + '%"><span>GOAL</span></i>' : '') + '</div>' +
+      '<div class="gb-key"><span><i class="k div"></i>Dividends landed ' + usd(landedNow, 2) + '</span><span><i class="k opt"></i>Option premium kept ' + sgn(optNow, 2) + '</span><span><i class="k exp"></i>Dividends still expected ' + usd(comingNow, 2) + '</span></div>' +
+      (optNow < 0 ? '<div class="pf-msg" style="color:' + VIO + '">Closed option trades are net ' + sgn(optNow, 2) + ' this month, which lowers the total.</div>' : '') +
+      '<div class="goal-set"><label class="mono" for="pf-goal">Monthly goal</label><input id="pf-goal" inputmode="decimal" value="' + (goal || '') + '" placeholder="800"><button class="btn" id="pf-goalb">Save goal</button><span class="pf-msg" id="pf-goalm" style="margin:0"></span></div></div>';
+    var rows = []; for (var i = 0; i < 12; i++) { var a = d.month[i], b = om[i]; rows.push({ a: a, b: Math.max(0, b), n: Math.min(0, b), p: d.proj[i], tip: '<b>' + MNAME[i] + '</b><div class="tr"><span>Dividends' + (d.estimated && i <= cm ? ' (est.)' : '') + '</span><b class="gd">' + usd(a, 2) + '</b></div>' + (d.proj[i] ? '<div class="tr"><span>Expected dividends</span><b class="gd">' + usd(d.proj[i], 2) + '</b></div>' : '') + '<div class="tr"><span>Options, net</span><b class="' + cls(b) + '">' + sgn(b, 2) + '</b></div><div class="tr"><span>Total</span><b>' + sgn(a + b + d.proj[i], 2) + '</b></div>' }); }
+    var tape = d.upcoming.length ? d.upcoming.map(function (u) { var dt = new Date(u.t * 1000); return '<div data-sym="' + esc(u.s) + '" tabindex="0" role="button"><div style="display:flex;align-items:center;justify-content:space-between">' + mono(MONTHS[dt.getMonth()] + ' ' + String(dt.getDate()).padStart(2, '0'), GOLD) + lg(u.s, 34) + '</div><div class="serif" style="font-size:40px;margin-top:8px;line-height:1">' + usd(u.a, 2) + '</div><div style="font-size:16px;font-weight:700;margin-top:8px">' + esc(u.s) + '</div><div style="font-size:14px;color:' + MUT + '">Estimated' + (u.raised ? ', raised last time' : '') + '</div></div>'; }).join('') : '<div style="border:0;color:' + MUT + '">No dividends are expected in the next 30 days, based on each holding’s history.</div>';
+    var src = d.bySym.map(function (x) { return { s: x.s, v: x.v, c: COL[x.cls] || GOLD, k: 'Dividends, next 12 months' }; }).concat(o ? o.bySym.filter(function (x) { return x.v > 0; }).map(function (x) { return { s: x.s, v: x.v, c: CY, k: 'Option premium kept, ' + o.yr + ' (' + x.n + ' trade' + (x.n === 1 ? '' : 's') + ')' }; }) : []).sort(function (a, b) { return b.v - a.v; }).slice(0, 12);
+    var mx = src.length ? src[0].v : 1;
+    var inc = src.map(function (x) { return '<div class="inc" data-sym="' + esc(x.s) + '" tabindex="0" role="button"><span class="incl">' + lg(x.s, 34) + '<span><b>' + esc(x.s) + '</b><small>' + x.k + '</small></span></span><div class="inc-b"><div style="width:' + (x.v / mx * 100).toFixed(0) + '%;background:' + x.c + ';box-shadow:0 0 12px ' + x.c + '"></div></div><span class="serif" style="font-size:26px">' + usd(x.v) + '</span></div>'; }).join('') || '<div style="color:' + MUT + ';padding:12px 0;border-top:1px solid ' + HAIR + '">No income yet from dividends or closed option trades.</div>';
+    function tog(k, t, s2) { return '<label class="tog"><span><b>' + t + '</b><span>' + s2 + '</span></span><input type="checkbox" data-k="' + k + '"' + (S.prefs[k] ? ' checked' : '') + '></label>'; }
+    var hero = '<div class="hero"><div><div class="mono">Income in ' + now.getFullYear() + (S.demo ? ' · sample' : '') + '</div><div class="hero-v serif gd">' + sgn(divYtd + optYtd).replace('+', '') + '</div><div class="hero-c"><span class="pill gd">' + usd(divYtd) + ' dividends' + (d.estimated ? ' (est.)' : '') + '</span><span class="pill ' + (optYtd >= 0 ? 'cy' : 'dn') + '">' + sgn(optYtd) + ' option premium</span></div></div><div class="hero-b"><a class="btn" href="options.html">Options tab</a><a class="btn" href="import.html">Import trades</a></div></div>' +
+      '<div class="kps">' + kp('AVERAGE MONTH', sgn((divYtd + optYtd) / monthsSoFar).replace('+', ''), 'Dividends + options, this year', 'gd') + kp('NEXT 12 MONTHS', usd(m.income), 'Dividends, projected', 'gd') + kp('FORWARD YIELD', pct(m.fwdYield, 2), m.yoc == null ? 'On what you hold today' : pct(m.yoc, 2) + ' yield on cost', '') + kp('OPTIONS WIN RATE', o && o.winRate != null ? pct(o.winRate, 0) : '—', o ? o.ytd.length + ' closed trades this year' : 'No option trades yet', 'cy') + '</div>';
+    $root.innerHTML = banner() + (OPT && OPT.demo ? '<div class="pf-msg">Option figures use sample trades until you import yours.</div>' : '') + hero + notes(m) + goalCard +
+      sec('Month by month', d.estimated ? 'Dividends estimated from payment history' : 'Dividends from your broker', '<div class="glass">' + barsSvg(rows, { id: 'ib', goal: goal, label: 'Monthly income this year: dividends and option premium' }) + '<div class="gb-key"><span><i class="k div"></i>Dividends</span><span><i class="k opt"></i>Option premium kept</span><span><i class="k exp"></i>Expected dividends</span>' + (rows.some(function (r) { return r.n < 0; }) ? '<span><i class="k neg"></i>Options net loss</span>' : '') + '</div></div>') +
+      sec('Landing in the next 30 days', '', '<div class="tape">' + tape + '</div>') +
+      sec('Where it comes from', 'Top sources of income', inc) +
+      sec('Dividend alerts', S.email ? 'By email to ' + esc(S.email) : 'By email', '<div class="alerts">' + tog('on_payout', 'Payout received', 'The day money lands') + tog('on_raise', 'Dividend raised', 'When a holding increases its payout') + tog('on_cut', 'Dividend cut', 'So you hear it before your balance shows it') + tog('on_exdiv', 'Payment coming up', 'About 3 days before, estimated from the usual schedule') + '<div class="pf-msg" id="pf-almsg"></div></div>') + foot() + dlg();
+    wire(); setSync();
     function save(patch, el) {
-      if (S.demo) { el.textContent = 'Sample portfolio: alerts save once you add your own holdings.'; return; }
+      if (S.demo) { el.textContent = 'Sample portfolio: this saves once you add your own holdings.'; return; }
       var row = Object.assign({}, S.prefs, patch, { user_id: S.uid, updated_at: new Date().toISOString() });
-      sb.from('dividend_alerts').upsert(row).then(function (r) { if (r.error) { el.textContent = 'Could not save. Run supabase/portfolio.sql first.'; el.style.color = VIO; } else { S.prefs = Object.assign(S.prefs, patch); el.textContent = 'Saved.'; el.style.color = MINT; } });
+      return sb.from('dividend_alerts').upsert(row).then(function (r) { if (r.error) { el.textContent = 'Could not save. Run supabase/portfolio.sql first.'; el.style.color = VIO; return false; } S.prefs = Object.assign(S.prefs, patch); el.textContent = 'Saved.'; el.style.color = MINT; return true; });
     }
     [].forEach.call(document.querySelectorAll('input[data-k]'), function (i) { i.addEventListener('change', function () { var p = {}; p[i.getAttribute('data-k')] = i.checked; save(p, document.getElementById('pf-almsg')); }); });
-    document.getElementById('pf-goalb').addEventListener('click', function () { var v = parseFloat(document.getElementById('pf-goal').value); if (!(v > 0)) { document.getElementById('pf-goalm').textContent = 'Enter a dollar amount.'; return; } save({ monthly_goal: v }, document.getElementById('pf-goalm')); S.prefs.monthly_goal = v; var dial = document.querySelector('.pf-dial'), hud = dial.querySelectorAll('.hud'); dial.querySelector('svg').outerHTML = dividendDial(m, d); });
+    document.getElementById('pf-goalb').addEventListener('click', function () {
+      var v = parseFloat(document.getElementById('pf-goal').value), el = document.getElementById('pf-goalm'); if (!(v > 0)) { el.textContent = 'Enter a dollar amount.'; return; }
+      if (S.demo) { S.prefs.monthly_goal = v; pageIncome(); document.getElementById('pf-goalm').textContent = 'Shown for the sample. Saves once you add holdings.'; return; }
+      var r = save({ monthly_goal: v }, el); if (r) r.then(function (ok) { if (ok) { pageIncome(); document.getElementById('pf-goalm').textContent = 'Saved.'; } });
+    });
   }
+
+  /* ---------- page: Options ---------- */
+  function pageOptions() {
+    TIPS = {}; var o = OPT && OPT.st, now = new Date();
+    if (!o || !OPT.list.length) {
+      $root.innerHTML = '<div class="hero"><div><div class="mono">Options</div><div class="hero-v serif" style="font-size:clamp(44px,7vw,80px)">No option trades yet.</div><p style="color:' + MUT + ';font-size:17px;max-width:560px;line-height:1.55">Connect your broker or import a CSV, and your closed trades, win rate and premium show up here and on the Income tab.</p></div><div class="hero-b"><a class="btn pri" href="import.html">Import trades</a><a class="btn" href="dashboard.html">Open the full journal</a></div></div>' + foot(); setSync(); return;
+    }
+    var pl = o.ytdPnl, rows = []; for (var i = 0; i < 12; i++) rows.push({ b: Math.max(0, o.month[i]), n: Math.min(0, o.month[i]), tip: '<b>' + MNAME[i] + '</b><div class="tr"><span>Net realized</span><b class="' + cls(o.month[i]) + '">' + sgn(o.month[i], 2) + '</b></div><div class="tr"><span>Closed trades</span><b>' + o.mN[i] + '</b></div>' });
+    var mxs = Math.max.apply(null, o.by.map(function (b) { return Math.abs(b.pnl); }).concat([1]));
+    var strat = o.by.map(function (b) { return '<div class="st-r"><div><b>' + esc(b.name) + '</b><span>' + b.n + ' trade' + (b.n === 1 ? '' : 's') + ' · ' + Math.round(b.w / b.n * 100) + '% won</span></div><div class="inc-b"><div style="width:' + (Math.abs(b.pnl) / mxs * 100).toFixed(0) + '%;background:' + (b.pnl >= 0 ? MINT : VIO) + ';box-shadow:0 0 12px ' + (b.pnl >= 0 ? MINT : VIO) + '"></div></div><span class="serif ' + cls(b.pnl) + '" style="font-size:26px">' + sgn(b.pnl) + '</span></div>'; }).join('') || '<div style="color:' + MUT + '">No trades closed this year yet.</div>';
+    var recent = o.closed.slice(-8).reverse().map(function (t) { return '<div class="tr-r">' + lg(t.sym, 34) + '<div><b>' + esc(t.sym) + '</b><span>' + esc(t.name) + (t.qty > 1 ? ' ×' + t.qty : '') + '</span></div><span class="mono">' + fdate(t.c.getTime() / 1000, t.c.getFullYear() !== now.getFullYear()) + '</span><b class="serif ' + cls(t.pnl) + '">' + sgn(t.pnl, 2) + '</b></div>'; }).join('');
+    $root.innerHTML = (OPT.demo ? '<div class="pf-banner"><div><b>These are sample trades.</b> <span class="t">Import your trades to see your own numbers.</span></div><a class="btn pri" href="import.html">Import trades</a></div>' : '') +
+      '<div class="hero"><div><div class="mono">Options · realized in ' + o.yr + '</div><div class="hero-v serif ' + cls(pl) + '">' + sgn(pl) + '</div><div class="hero-c"><span class="pill cy">' + (o.winRate == null ? '—' : pct(o.winRate, 0)) + ' win rate</span><span class="pill">' + o.ytd.length + ' closed</span><span class="pill">' + o.open.length + ' open</span></div></div><div class="hero-b"><a class="btn" href="import.html">Import trades</a><a class="btn" href="tracker.html">Open positions</a><a class="btn pri" href="dashboard.html">Full journal</a></div></div>' +
+      '<div class="kps">' + kp('AVERAGE WIN', o.avgWin == null ? '—' : usd(o.avgWin), 'Per winning trade this year', 'up') + kp('AVERAGE LOSS', o.avgLoss == null ? '—' : sgn(o.avgLoss), 'Per losing trade this year', 'dn') + kp('ALL TIME', sgn(o.allPnl), o.closed.length + ' closed trades', cls(o.allPnl)) + kp('ON THE INCOME TAB', sgn(pl), 'Counted as option premium kept', 'cy') + '</div>' +
+      sec('Running P&amp;L', o.cumYtd ? 'Closed trades this year' : 'All closed trades', '<div id="op-line" class="glass"></div>') +
+      sec('Month by month', 'Net realized, by close date', '<div class="glass">' + barsSvg(rows, { id: 'ob', bcol: MINT, label: 'Monthly realized options profit and loss' }) + '</div>') +
+      sec('By strategy', 'This year', strat) +
+      sec('Recent closes', '', '<div class="trs">' + recent + '</div>') + foot();
+    setSync();
+    lineMount('op-line', o.cum, { label: 'Running total of realized options profit and loss', tip: function (p) { return '<b>' + fdate(p.t.getTime() / 1000, true) + '</b><div class="tr"><span>Running total</span><b class="' + cls(p.v) + '">' + sgn(p.v, 2) + '</b></div><div class="tr"><span>' + esc(p.tr.sym) + ' ' + esc(p.tr.name) + '</span><b class="' + cls(p.tr.pnl) + '">' + sgn(p.tr.pnl, 2) + '</b></div>'; } });
+  }
+
+
   function pageCompare() {
     var m = compute();
     $root.innerHTML = banner() + '<div class="load mono">Loading the investors…</div>'; 
@@ -709,13 +633,16 @@
 
   function start(quiet) {
     wireGlobal();
-    if (!quiet) $root.innerHTML = '<div class="load mono">Loading your ' + (document.body.dataset.pf === 'compare' ? 'comparison' : document.body.dataset.pf) + '&hellip;</div>';
+    var k = document.body.dataset.pf;
+    if (!quiet) $root.innerHTML = '<div class="load mono">Loading your ' + (k === 'compare' ? 'comparison' : k) + '&hellip;</div>';
     if (!document.querySelector('.pf-aur')) { for (var q = 0; q < 3; q++) { var a = document.createElement('div'); a.className = 'pf-aur a' + q; a.setAttribute('aria-hidden', 'true'); document.body.insertBefore(a, document.body.firstChild); } }
     load().then(function (s) {
       if (!s) { $root.innerHTML = '<div class="load mono">Please sign in.</div>'; return; }
-      S.loadedAt = Date.now(); setSync(); var k = document.body.dataset.pf; if (k === 'portfolio') pagePortfolio(); else if (k === 'dividends') pageDividends(); else pageCompare();
+      S.loadedAt = Date.now(); setSync();
+      if (k === 'income' || k === 'options') { OPT = null; return loadOptions().then(function () { if (k === 'income') pageIncome(); else pageOptions(); }); }
+      if (k === 'portfolio') pagePortfolio(); else pageCompare();
     }).catch(function (e) { console.error(e); $root.innerHTML = '<div class="load mono">Something went wrong loading this page. Please refresh.</div>'; });
   }
   document.addEventListener('DOMContentLoaded', function () { $root = document.getElementById('pf-root'); start(); });
-  window.QSPF = { _compute: function () { return compute(); }, _dividends: function (m) { return dividends(m); }, _state: function () { return S; }, _setState: function (x) { S = x; }, _stats: stats };
+  window.QSPF = { _compute: function () { return compute(); }, _dividends: function (m) { return dividends(m); }, _state: function () { return S; }, _setState: function (x) { S = x; }, _stats: stats, _opt: function () { return OPT; } };
 })();
