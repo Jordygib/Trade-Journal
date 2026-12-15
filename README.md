@@ -3,6 +3,8 @@
 The Quillstrike options trading journal.
 
 ## Pages
+- `portfolio.html`, `income.html`, `options.html`: the three main tabs (Portfolio, Income, Options). `dividends.html` redirects to Income.
+- `vendor/logos/`: bundled company logos (ETFs use the fund issuer's logo); `vendor/logo-map.js` lists them. Tickers without a file show their letters.
 - `index.html`: Dashboard
 - `trades.html`, `import.html`, `insights.html`, `pricing.html`
 - `ideas.html`, `leaderboard.html`, `awards.html`, `rules.html`, `trophies.html`, `profile.html`
